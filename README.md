@@ -184,6 +184,8 @@ GET /orders?n=5 returns the five most recent orders. Expected: 200 with a cashie
 |------|---------|
 | `GET /menu` | everyone, no token |
 | Menu `POST`, `PUT`, `DELETE` | manager |
+| `GET /combos`, `GET /combos/{id}` | everyone, no token |
+| `PATCH /combos/{id}` | manager |
 | Ingredients, read | manager, cashier, kitchen |
 | Ingredients, write | manager |
 | `POST /orders` | manager, cashier, customer |
