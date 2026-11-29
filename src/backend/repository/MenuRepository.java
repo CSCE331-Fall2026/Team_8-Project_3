@@ -73,24 +73,6 @@ public class MenuRepository {
         }
     }
 
-    public List<Combo> getCombos() throws SQLException {
-        List<Combo> combos = new ArrayList<>();
-        try (Connection conn = pool.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(
-                     "SELECT combo_id, combo_name::text, combo_price, rewards_cost "
-                             + "FROM combos ORDER BY combo_id")) {
-            ResultSet rs = stmt.executeQuery();
-            while (rs.next()) {
-                combos.add(new Combo(
-                        rs.getInt("combo_id"),
-                        rs.getString("combo_name"),
-                        rs.getDouble("combo_price"),
-                        rs.getInt("rewards_cost")));
-            }
-        }
-        return combos;
-    }
-
     public boolean deleteMenuItem(int id) throws SQLException {
         try (Connection conn = pool.getConnection()) {
             PreparedStatement stmt = conn.prepareStatement(

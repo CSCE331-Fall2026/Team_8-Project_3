@@ -2,6 +2,7 @@ import io.javalin.Javalin;
 import java.util.Arrays;
 import javax.sql.DataSource;
 
+import controllers.CombosController;
 import controllers.IngredientsController;
 import controllers.OrderController;
 import controllers.MenuController;
@@ -9,10 +10,12 @@ import controllers.UsersController;
 import database.Database;
 import firebase.AccessControl;
 import firebase.FirebaseSetup;
+import repository.CombosRepository;
 import repository.IngredientRepository;
 import repository.MenuRepository;
 import repository.OrderRepository;
 import repository.UsersRepository;
+import services.CombosService;
 import services.IngredientService;
 import services.MenuService;
 import services.OrderService;
@@ -38,6 +41,10 @@ public class App {
             System.exit(1);
         }
 
+        CombosRepository combosRepository = new CombosRepository(pool);
+        CombosService combosService = new CombosService(combosRepository);
+        CombosController combosController = new CombosController(combosService);
+
         OrderRepository orderRepository = new OrderRepository(pool);
         OrderService orderService = new OrderService(orderRepository);
         OrderController orderController = new OrderController(orderService);
@@ -56,6 +63,7 @@ public class App {
 
         Javalin app = Javalin.create(config -> {
             AccessControl.register(config, usersService);
+            combosController.registerRoutes(config);
             orderController.registerRoutes(config);
             menuController.registerRoutes(config);
             ingredientsController.registerRoutes(config);

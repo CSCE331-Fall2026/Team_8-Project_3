@@ -26,10 +26,6 @@ public class MenuService {
         return menuRepository.getMenuItems();
     }
 
-    public List<Combo> getCombos() throws SQLException {
-        return menuRepository.getCombos();
-    }
-
     public boolean updateMenuItem(int id, MenuItem menuItem) throws SQLException {
         return menuRepository.updateMenuItem(id, menuItem);
     }
