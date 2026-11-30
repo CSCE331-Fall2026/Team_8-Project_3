@@ -179,12 +179,14 @@ function OrderScreen({ role }: { role: DevRole }) {
                 },
                 { role },
             );
+
+            if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+            console.log("Order placed:", await res.json());
             toast.add({
                 title: "Event created",
                 description: "Sunday, December 3 at 9:00 AM",
+                type: "success"
             });
-            if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-            console.log("Order placed:", await res.json());
             setCart([]);
         } catch (e) {
             console.error("Request failed:", e);
