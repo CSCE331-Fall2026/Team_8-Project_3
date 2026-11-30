@@ -64,3 +64,34 @@ All items use the scale: Strongly disagree, Disagree, Neutral, Agree, Strongly a
   - Paused for several seconds on the final screen, then tapped the submit button a second time.
   - Looked around the screen for an order number or receipt and did not find one.
   - Browsed and added items quickly with no help.
+
+## Participant B — Customer, POS familiarity not recorded (session run by: Tyler)
+- Likert ratings: C1: 3, C2: 2, C3: 2, G1: 3, G2: 3, G3: 1
+- Notable quotes:
+  - C4 (confusing or frustrating): "Too many options at once"
+  - C5 (faster or easier): "Separate windows or something to take you through step by step (choose entrees, then sides, etc)"
+  - G4 (liked most): "It worked better than last time"
+  - G5 (change first): "Add drop down menus and/or something to take you through step by step through an individual item"
+- Observed behavior (hesitations, errors, friction):
+  - Not recorded.
+
+### Participant C — Manager, POS familiarity not recorded (session run by: Will)
+- Likert ratings: M1: 1, M2: 5, M3: 1, G1: 5, G2: 5, G3: 5
+- Notable quotes:
+  - M4 (missing info or reports): "We need to be able to change combo prices rather than ingredient prices."
+  - M5 (price change concerns): "A toast would be useful for when you click save on the menu item prices."
+  - G4 (liked most): "The design is clean and consistent with the rest of the project."
+  - G5 (change first): "I would make it so that the columns and fields are organized more cleanly and with more relevant information being shown."
+- Observed behavior (hesitations, errors, friction):
+  - Not recorded.
+
+### Participant D — Kitchen, POS familiarity not recorded (session run by: Brandon)
+- Likert ratings: I1: 4, I2: 5, I3: 5, G1: 5, G2: 5, G3: 5
+- Notable quotes:
+  - I4 (missing or hard to find): "Well, I can't change anything, so if we run out mid-shift then I won't know until I check myself."
+  - I5 (better support for kitchen work): "It'll let me prepare for restocks so that we hopefully don't run out."
+  - G4 (liked most): "It's very simple to use, so anyone could learn it quickly."
+  - G5 (change first): "The UI is bland"
+- Observed behavior (hesitations, errors, friction):
+  - Not recorded.
+
