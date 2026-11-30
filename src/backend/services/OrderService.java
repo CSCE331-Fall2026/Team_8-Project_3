@@ -13,7 +13,7 @@ public class OrderService {
         this.orderRepository = orderRepository;
     }
 
-    public Order placeOrder(PlaceOrderRequest request) throws SQLException {
+    public Order placeOrder(PlaceOrderRequest request, User caller) throws SQLException {
         PaymentType paymentType = PaymentType.fromDb(request.paymentMethod());
         if (paymentType == null) {
             throw new IllegalArgumentException("Invalid PaymentMethod: " + request.paymentMethod());
@@ -21,22 +21,20 @@ public class OrderService {
         if (request.lines().isEmpty()) {
             throw new IllegalArgumentException("Order must have at least one line");
         }
-        OrderChannel channel = request.channel() == null
-                ? OrderChannel.IN_STORE : OrderChannel.fromDb(request.channel());
-        if (channel == null) {
-            throw new IllegalArgumentException("Invalid channel: " + request.channel());
-        }
-        validateParties(request, channel);
+
+        PlaceOrderRequest authorized = authorizeParties(request, caller);
+        OrderChannel channel = OrderChannel.fromDb(authorized.channel());
+        validateParties(authorized, channel);
 
         Set<Integer> itemIds = new HashSet<>();
-        for (OrderLine line : request.lines()) {
+        for (OrderLine line : authorized.lines()) {
             itemIds.addAll(line.menuItemIds());
         }
         Map<Integer, MenuItemType> itemTypes = orderRepository.getActiveItemTypes(itemIds);
-        for (OrderLine line : request.lines()) {
+        for (OrderLine line : authorized.lines()) {
             validateLine(line, itemTypes);
         }
-        return orderRepository.placeOrder(request, channel, paymentType);
+        return orderRepository.placeOrder(authorized, channel, paymentType);
     }
 
     public Order getOrder(int id) throws SQLException {
@@ -92,6 +90,26 @@ public class OrderService {
         }
     }
 
+    // Customer tokens place online orders for themselves. Cashier/manager tokens place
+    // in-store orders as the cashier; body customerId may attach the guest being served.
+    private PlaceOrderRequest authorizeParties(PlaceOrderRequest request, User caller) {
+        return switch (caller.userRole()) {
+            case CUSTOMER -> new PlaceOrderRequest(
+                    caller.userId(),
+                    null,
+                    OrderChannel.ONLINE.dbValue(),
+                    request.paymentMethod(),
+                    request.lines());
+            case CASHIER, MANAGER -> new PlaceOrderRequest(
+                    request.customerId(),
+                    caller.userId(),
+                    OrderChannel.IN_STORE.dbValue(),
+                    request.paymentMethod(),
+                    request.lines());
+            default -> throw new IllegalArgumentException("Action not permitted");
+        };
+    }
+
     private void validateParties(PlaceOrderRequest request, OrderChannel channel) throws SQLException {
         if (request.customerId() != null && orderRepository.getActiveUserRole(request.customerId()) == null) {
             throw new IllegalArgumentException("Unknown or inactive customer: " + request.customerId());
@@ -99,10 +117,6 @@ public class OrderService {
         if (channel == OrderChannel.IN_STORE) {
             if (request.cashierId() == null) {
                 throw new IllegalArgumentException("In-store orders need a cashierId");
-            }
-            UserRole role = orderRepository.getActiveUserRole(request.cashierId());
-            if (role != UserRole.CASHIER && role != UserRole.MANAGER) {
-                throw new IllegalArgumentException("cashierId must be an active cashier or manager");
             }
         } else {
             if (request.cashierId() != null) {
