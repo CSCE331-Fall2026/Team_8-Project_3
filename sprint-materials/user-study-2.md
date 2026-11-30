@@ -95,3 +95,20 @@ All items use the scale: Strongly disagree, Disagree, Neutral, Agree, Strongly a
 - Observed behavior (hesitations, errors, friction):
   - Not recorded.
 
+### Participant E — Cashier, very familiar with POS systems (session run by: Arnav)
+- Likert ratings: K1: 4, K2: 2, K3: 3, G1: 4, G2: 4, G3: 3
+- Notable quotes:
+  - "Removing an item after I'd added several others meant going through a few screens."
+  - "That would be a problem with a line of people waiting."
+  - "The layout is clean, and the buttons are big enough for a touchscreen."
+- Observed behavior (hesitations, errors, friction):
+  - Entered the first order quickly with no hesitation.
+  - Needed multiple taps and a screen change to remove one item, and sighed while doing it.
+  - Searched for a "void last item" or undo option and did not find one.
+
+## Proposed Design Moves (prioritized)
+| Priority | Proposed change | Evidence / justification | Sprint impact |
+|----------|-----------------|--------------------------|---------------|
+| 1 | Let managers edit combo prices directly (not just ingredient prices), and reorganize the price table so the most relevant columns and fields come first | Participant C: M3: 1, M1: 1; "We need to be able to change combo prices rather than ingredient prices"; wanted cleaner columns and more relevant information | Large: touches the data model and the manager UI |
+| 2 | Replace the single menu screen with a step-by-step ordering flow (entrees, then sides, then drinks) with dropdowns for item options | Participant B: C2: 2, C3: 2; "Too many options at once"; asked for a step-by-step flow twice (C5, G5) | Large: new ordering flow and screens |
+| 3 | Add quick order-editing tools for cashiers: a "void last item" button and single-tap item removal | Participant E: K2: 2; needed several screens to remove one item and could not find an undo option | Medium: changes to the order screen flow |
