@@ -51,4 +51,4 @@
     - Lets say I designed a point of sales system that had customer, manager, kitchen, and cashier views. In the customer and cashier views, users can order meals. In the manager view, users can view reports and change prices. In kitchen view, users can see a list of inventory items. Write me a short survey that includes both Likert scale and open ended questions that each participant of the survey can do, using the following questions: \[attach large, overarching questions I want to ask\].
 
 - **Output:**
-      - The user survey
+    - The user survey
