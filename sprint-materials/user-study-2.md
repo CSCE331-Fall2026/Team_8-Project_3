@@ -11,31 +11,37 @@
 All items use the scale: Strongly disagree, Disagree, Neutral, Agree, Strongly agree (1-5).
 
 **Customer view**
+
 1. [C1] The menu was easy to browse. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 2. [C2] I could easily add and remove items from my order. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 3. [C3] I felt confident my order was placed correctly. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 
 **Cashier view**
+
 4. [K1] I could enter an order quickly. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 5. [K2] Fixing a mistake in an order was simple. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 6. [K3] The layout would work well during a busy rush. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 
 **Manager view**
+
 7. [M1] The reports were easy to find and understand. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 8. [M2] The reports gave me information useful for running a business. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 9. [M3] Changing a menu price was straightforward. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 
 **Kitchen view**
+
 10. [I1] The inventory list was easy to read. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 11. [I2] I could quickly find a specific inventory item. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 12. [I3] The inventory information appeared accurate and up to date. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 
 **General (all participants)**
+
 13. [G1] The system was easy to learn without instructions. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 14. [G2] The system looked clean and professional. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 15. [G3] I would feel comfortable using this system every day. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 
 ### Open-ended / interview
+
 1. [C4] What, if anything, was confusing or frustrating while placing your order?
 2. [C5] What would make ordering faster or easier for you?
 3. [K4] Describe any step in taking an order that felt slow or awkward.
