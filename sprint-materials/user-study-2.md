@@ -1,4 +1,4 @@
-# User Study 1
+# User Study 2
 
 ## Study Goals
 - Evaluate how easy it is to learn and use each view of the POS system (Customer, Cashier, Manager, Kitchen).
