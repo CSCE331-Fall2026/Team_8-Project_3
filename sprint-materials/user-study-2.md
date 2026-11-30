@@ -65,7 +65,7 @@ All items use the scale: Strongly disagree, Disagree, Neutral, Agree, Strongly a
   - Looked around the screen for an order number or receipt and did not find one.
   - Browsed and added items quickly with no help.
 
-## Participant B — Customer, POS familiarity not recorded (session run by: Tyler)
+### Participant B — Customer, POS familiarity not recorded (session run by: Tyler)
 - Likert ratings: C1: 3, C2: 2, C3: 2, G1: 3, G2: 3, G3: 1
 - Notable quotes:
   - C4 (confusing or frustrating): "Too many options at once"
