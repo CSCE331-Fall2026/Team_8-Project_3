@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Checkbox } from "../components/ui/checkbox";
+import { toast } from "../components/ui/toast";
 import { apiFetch } from "../lib/api";
 import type { DevRole } from "../lib/firebase";
 import {
@@ -178,6 +179,10 @@ function OrderScreen({ role }: { role: DevRole }) {
                 },
                 { role },
             );
+            toast.add({
+                title: "Event created",
+                description: "Sunday, December 3 at 9:00 AM",
+            });
             if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
             console.log("Order placed:", await res.json());
             setCart([]);
