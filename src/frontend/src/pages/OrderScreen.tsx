@@ -103,6 +103,11 @@ function OrderScreen({ role }: { role: DevRole }) {
         setMode(null);
     };
 
+    const handleBack = () => {
+        setMode(null);
+        setSelected([]);
+    };
+
     const setQuantity = (id: string, change: number) => {
         setCart((prev) =>
             prev.map((line) =>
@@ -184,7 +189,7 @@ function OrderScreen({ role }: { role: DevRole }) {
             console.log("Order placed:", await res.json());
             toast.add({
                 title: "Order Placed!",
-                type: "success"
+                type: "success",
             });
             setCart([]);
         } catch (e) {
@@ -193,12 +198,12 @@ function OrderScreen({ role }: { role: DevRole }) {
     };
 
     return (
-        <div className="flex h-full w-full flex-row gap-4 p-4">
-            {/* Column 1: cart */}
-            <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <div className="flex h-full w-full flex-col gap-4 p-4 md:flex-row">
+            {/* Cart: bottom third on mobile, left column on desktop */}
+            <div className="order-last flex h-1/3 min-h-0 shrink-0 flex-col gap-2 md:order-first md:h-auto md:flex-1 md:gap-3">
                 <h2 className="text-xl font-semibold">Cart</h2>
 
-                <Card className="flex-1 min-h-0 overflow-y-auto">
+                <Card className="min-h-0 flex-1 overflow-y-auto">
                     {cart.length === 0 ? (
                         <p className="p-4 text-sm text-muted-foreground">
                             Cart is empty
@@ -268,117 +273,159 @@ function OrderScreen({ role }: { role: DevRole }) {
                 </div>
             </div>
 
-            {/* Column 2: add buttons that fill the space */}
-            <div className="flex flex-1 flex-col gap-2">
-                {ADD_BUTTONS.map((label) => (
-                    <Button
-                        key={label}
-                        variant={mode === label ? "default" : "secondary"}
-                        className="flex-1 text-base"
-                        onClick={() => setMode(label)}
-                    >
-                        Add {label}
-                    </Button>
-                ))}
-            </div>
+            {/* Top two-thirds on mobile; on desktop this wrapper disappears (md:contents)
+            so the add buttons and menu become columns 2 and 3 */}
+            <div className="flex min-h-0 flex-[2] flex-col gap-2 md:contents">
+                {/* Add buttons: hidden on mobile once one is chosen */}
+                <div
+                    className={`min-h-0 flex-1 flex-col gap-2 ${
+                        mode !== null ? "hidden md:flex" : "flex"
+                    }`}
+                >
+                    {ADD_BUTTONS.map((label) => (
+                        <Button
+                            key={label}
+                            variant={mode === label ? "default" : "secondary"}
+                            className="flex-1 text-base"
+                            onClick={() => setMode(label)}
+                        >
+                            Add {label}
+                        </Button>
+                    ))}
+                </div>
 
-            {/* Column 3: entrees with checkboxes */}
-            <Card className="flex-1 min-h-0 overflow-y-auto">
-                <CardHeader>
-                    <CardTitle>Entrees</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-2">
-                    {entrees.map((item) => (
-                        <Button
-                            key={item.menuItemId}
-                            variant="outline"
-                            className="justify-start gap-3"
-                            disabled={
-                                mode === null ||
-                                mode === "Drink/App" ||
-                                (entreesFull &&
-                                    !selected.includes(item.menuItemName))
-                            }
-                            onClick={() => toggleEntree(item.menuItemName)}
-                        >
-                            <Checkbox
-                                checked={selected.includes(item.menuItemName)}
-                                className="pointer-events-none"
-                                tabIndex={-1}
-                            />
-                            {item.menuItemName}
-                        </Button>
-                    ))}
-                </CardContent>
-                <CardHeader>
-                    <CardTitle>Sides</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-2">
-                    {sides.map((item) => (
-                        <Button
-                            key={item.menuItemId}
-                            variant="outline"
-                            className="justify-start gap-3"
-                            disabled={
-                                mode === null ||
-                                mode === "Drink/App" ||
-                                (sidesFull &&
-                                    !selected.includes(item.menuItemName))
-                            }
-                            onClick={() => toggleEntree(item.menuItemName)}
-                        >
-                            <Checkbox
-                                checked={selected.includes(item.menuItemName)}
-                                className="pointer-events-none"
-                                tabIndex={-1}
-                            />
-                            {item.menuItemName}
-                        </Button>
-                    ))}
-                </CardContent>
-                <CardHeader>
-                    <CardTitle>Appetizers</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-2">
-                    {appetizers.map((item) => (
-                        <Button
-                            key={item.menuItemId}
-                            variant="outline"
-                            className="justify-start gap-3"
-                            disabled={mode !== "Drink/App"}
-                            onClick={() => toggleEntree(item.menuItemName)}
-                        >
-                            <Checkbox
-                                checked={selected.includes(item.menuItemName)}
-                                className="pointer-events-none"
-                                tabIndex={-1}
-                            />
-                            {item.menuItemName}
-                        </Button>
-                    ))}
-                </CardContent>
-                <CardHeader>
-                    <CardTitle>Drinks</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-2">
-                    {drink.map((item) => (
-                        <Button
-                            key={item.menuItemId}
-                            variant="outline"
-                            className="justify-start gap-3"
-                            disabled={mode !== "Drink/App"}
-                            onClick={() => toggleEntree(item.menuItemName)}
-                        >
-                            <Checkbox
-                                checked={selected.includes(item.menuItemName)}
-                                className="pointer-events-none"
-                                tabIndex={-1}
-                            />
-                            {item.menuItemName}
-                        </Button>
-                    ))}
-                </CardContent>
-            </Card>
+                {/* Menu: hidden on mobile until an add button is chosen */}
+                <div
+                    className={`min-h-0 flex-1 flex-col gap-2 ${
+                        mode === null ? "hidden md:flex" : "flex"
+                    }`}
+                >
+                    <Button
+                        variant="outline"
+                        className="self-start md:hidden"
+                        onClick={handleBack}
+                    >
+                        ← Back
+                    </Button>
+
+                    <Card className="min-h-0 flex-1 overflow-y-auto">
+                        <CardHeader>
+                            <CardTitle>Entrees</CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-2">
+                            {entrees.map((item) => (
+                                <Button
+                                    key={item.menuItemId}
+                                    variant="outline"
+                                    className="justify-start gap-3"
+                                    disabled={
+                                        mode === null ||
+                                        mode === "Drink/App" ||
+                                        (entreesFull &&
+                                            !selected.includes(
+                                                item.menuItemName,
+                                            ))
+                                    }
+                                    onClick={() =>
+                                        toggleEntree(item.menuItemName)
+                                    }
+                                >
+                                    <Checkbox
+                                        checked={selected.includes(
+                                            item.menuItemName,
+                                        )}
+                                        className="pointer-events-none"
+                                        tabIndex={-1}
+                                    />
+                                    {item.menuItemName}
+                                </Button>
+                            ))}
+                        </CardContent>
+                        <CardHeader>
+                            <CardTitle>Sides</CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-2">
+                            {sides.map((item) => (
+                                <Button
+                                    key={item.menuItemId}
+                                    variant="outline"
+                                    className="justify-start gap-3"
+                                    disabled={
+                                        mode === null ||
+                                        mode === "Drink/App" ||
+                                        (sidesFull &&
+                                            !selected.includes(
+                                                item.menuItemName,
+                                            ))
+                                    }
+                                    onClick={() =>
+                                        toggleEntree(item.menuItemName)
+                                    }
+                                >
+                                    <Checkbox
+                                        checked={selected.includes(
+                                            item.menuItemName,
+                                        )}
+                                        className="pointer-events-none"
+                                        tabIndex={-1}
+                                    />
+                                    {item.menuItemName}
+                                </Button>
+                            ))}
+                        </CardContent>
+                        <CardHeader>
+                            <CardTitle>Appetizers</CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-2">
+                            {appetizers.map((item) => (
+                                <Button
+                                    key={item.menuItemId}
+                                    variant="outline"
+                                    className="justify-start gap-3"
+                                    disabled={mode !== "Drink/App"}
+                                    onClick={() =>
+                                        toggleEntree(item.menuItemName)
+                                    }
+                                >
+                                    <Checkbox
+                                        checked={selected.includes(
+                                            item.menuItemName,
+                                        )}
+                                        className="pointer-events-none"
+                                        tabIndex={-1}
+                                    />
+                                    {item.menuItemName}
+                                </Button>
+                            ))}
+                        </CardContent>
+                        <CardHeader>
+                            <CardTitle>Drinks</CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-2">
+                            {drink.map((item) => (
+                                <Button
+                                    key={item.menuItemId}
+                                    variant="outline"
+                                    className="justify-start gap-3"
+                                    disabled={mode !== "Drink/App"}
+                                    onClick={() =>
+                                        toggleEntree(item.menuItemName)
+                                    }
+                                >
+                                    <Checkbox
+                                        checked={selected.includes(
+                                            item.menuItemName,
+                                        )}
+                                        className="pointer-events-none"
+                                        tabIndex={-1}
+                                    />
+                                    {item.menuItemName}
+                                </Button>
+                            ))}
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
         </div>
     );
 }

@@ -18,6 +18,8 @@ const ROLES = [
     { value: "manager", label: "Manager" },
 ];
 
+// TODO loading spinner when logging in
+
 // Calls the backend with the signed-in user's token
 async function backend(path: string, init: RequestInit = {}) {
     const token = await auth.currentUser!.getIdToken();
