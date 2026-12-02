@@ -78,7 +78,7 @@ The back end lives in `src/backend` (Java 25, Maven, Javalin on port 8080).
    FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
    FIREBASE_PROJECT_ID=team8project3-2f2ac
 
-Instead of `db.properties`, you can set the `DB_URL`, `DB_USER` and `DB_PASSWORD` environment variables, which take priority. The backend also reads `PORT` (default `8080`) and `CORS_ORIGINS`, a comma-separated list of frontend origins allowed in addition to `http://localhost:5173`.
+Instead of `db.properties`, you can set the `DB_URL`, `DB_USER` and `DB_PASSWORD` environment variables, which take priority. The backend also reads `PORT` (default `8080`) and `CORS_ORIGINS`, a comma-separated list of frontend origins allowed in addition to `http://localhost:5173`. `IMAGE_BASE_URL` sets where menu and combo images are served from and defaults to `https://storage.googleapis.com/team8project3`.
 
 ### Running the Firebase emulator
 **Terminal 1: Firebase Auth emulator.** Leave it running.
