@@ -11,7 +11,10 @@ import java.util.List;
 
 public class MenuRepository {
     private static final String COLUMNS = "menu_item_id, menu_item_name::text AS menu_item_name, "
-            + "premium_charge, active, menu_item_type::text AS menu_item_type, premium_reward_cost";
+            + "premium_charge, active, menu_item_type::text AS menu_item_type, premium_reward_cost, "
+            + "image_path";
+    private static final String IMAGE_BASE_URL = System.getenv().getOrDefault(
+            "IMAGE_BASE_URL", "https://storage.googleapis.com/team8project3");
 
     private final DataSource pool;
 
@@ -86,13 +89,15 @@ public class MenuRepository {
         List<MenuItem> menuItems = new ArrayList<>();
         ResultSet rs = stmt.executeQuery();
         while (rs.next()) {
+            String path = rs.getString("image_path");
             menuItems.add(new MenuItem(
                     rs.getInt("menu_item_id"),
                     rs.getString("menu_item_name"),
                     rs.getDouble("premium_charge"),
                     rs.getBoolean("active"),
                     MenuItemType.fromDb(rs.getString("menu_item_type")),
-                    rs.getInt("premium_reward_cost")));
+                    rs.getInt("premium_reward_cost"),
+                    path == null ? null : IMAGE_BASE_URL + "/" + path));
         }
         stmt.close();
         return menuItems;

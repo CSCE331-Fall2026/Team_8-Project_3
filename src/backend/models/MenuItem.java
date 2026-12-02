@@ -6,4 +6,5 @@ public record MenuItem(
     Double premiumCharge,
     Boolean isActive,
     MenuItemType menuItemType,
-    Integer premiumRewardCost) {}
+    Integer premiumRewardCost,
+    String imageUrl) {}

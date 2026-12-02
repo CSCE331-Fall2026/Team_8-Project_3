@@ -4,5 +4,6 @@ public record Combo(
         Integer comboId,
         String comboName,
         Double comboPrice,
-        Integer rewardsCost) {
+        Integer rewardsCost,
+        String imageUrl) {
 }

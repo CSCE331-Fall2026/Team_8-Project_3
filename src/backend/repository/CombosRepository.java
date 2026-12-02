@@ -13,7 +13,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class CombosRepository {
-    private static final String COLUMNS = "combo_id, combo_name::text AS combo_name, combo_price, rewards_cost";
+    private static final String COLUMNS = "combo_id, combo_name::text AS combo_name, combo_price, rewards_cost, "
+            + "image_path";
+
+    private static final String IMAGE_BASE_URL = System.getenv().getOrDefault(
+            "IMAGE_BASE_URL", "https://storage.googleapis.com/team8project3");
 
     private final DataSource pool;
 
@@ -59,10 +63,12 @@ public class CombosRepository {
     }
 
     private Combo toCombo(ResultSet rs) throws SQLException {
+        String path = rs.getString("image_path");
         return new Combo(
                 rs.getInt("combo_id"),
                 rs.getString("combo_name"),
                 rs.getDouble("combo_price"),
-                rs.getInt("rewards_cost"));
+                rs.getInt("rewards_cost"),
+                path == null ? null : IMAGE_BASE_URL + "/" + path);
     }
 }
