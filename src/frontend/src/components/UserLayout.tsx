@@ -1,12 +1,23 @@
 import { useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signOut } from "firebase/auth";
+import { LogOut } from "lucide-react";
 import { auth } from "../lib/firebase";
 import { API_URL } from "../lib/api";
+import pandaExpressLogo from "../assets/PX Logo_Lockup_No Registered R_0.png";
+import { Navbar } from "./Navbar";
 import { Button } from "./ui/button";
+
+const pageSubtitles: Record<string, string> = {
+    "/customer": "Guest Ordering",
+    "/cashier": "Cashier Station",
+    "/staff": "Kitchen & Inventory",
+    "/manager": "Manager Dashboard",
+};
 
 export default function UserLayout() {
     const navigate = useNavigate();
+    const location = useLocation();
     const [name, setName] = useState("");
 
     // Look up the signed-in user's name whenever the auth state changes
@@ -37,14 +48,30 @@ export default function UserLayout() {
     }
 
     return (
-        <div className="flex h-screen flex-col">
-            <header className="flex items-center justify-between border-b px-4 py-2">
-                <span className="text-sm font-medium">{name || "Not signed in"}</span>
-                <Button variant="outline" size="sm" onClick={handleSignOut}>
-                    Sign out
-                </Button>
-            </header>
-            <div className="min-h-0 flex-1 overflow-auto">
+        <div className="flex h-screen flex-col bg-background">
+            <Navbar
+                logo={
+                    <img
+                        src={pandaExpressLogo}
+                        alt="Panda Express"
+                        className="h-16 w-16 object-contain"
+                    />
+                }
+                subtitle={pageSubtitles[location.pathname] ?? "Team Operations"}
+                userName={name}
+                actions={
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="border-white/30 bg-white/10 text-white hover:bg-white hover:text-neutral-950"
+                        onClick={handleSignOut}
+                    >
+                        <LogOut />
+                        Sign out
+                    </Button>
+                }
+            />
+            <div className="min-h-0 flex-1 overflow-auto bg-white">
                 <Outlet />
             </div>
         </div>
