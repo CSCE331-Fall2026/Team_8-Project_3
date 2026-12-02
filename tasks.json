@@ -1,0 +1,88 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1. Firebase Auth Emulator",
+      "type": "shell",
+      "command": "firebase",
+      "args": ["emulators:start", "--project", "team8project3-2f2ac"],
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "team8-dev"
+      },
+      "problemMatcher": {
+        "owner": "custom",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Starting emulators",
+          "endsPattern": "All emulators ready"
+        }
+      }
+    },
+    {
+      "label": "2. Backend (Javalin)",
+      "type": "shell",
+      "command": "mvn",
+      "args": ["compile", "exec:java", "-Dexec.mainClass=App"],
+      "options": {
+        "cwd": "${workspaceFolder}/src/backend"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "team8-dev"
+      },
+      "problemMatcher": {
+        "owner": "custom",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Scanning for projects",
+          "endsPattern": "Listening on"
+        }
+      }
+    },
+    {
+      "label": "3. Frontend (Vite)",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "dev"],
+      "options": {
+        "cwd": "${workspaceFolder}/src/frontend"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "team8-dev"
+      },
+      "problemMatcher": {
+        "owner": "custom",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "VITE",
+          "endsPattern": "Local:"
+        }
+      }
+    },
+    {
+      "label": "Start Dev Environment",
+      "dependsOn": [
+        "1. Firebase Auth Emulator",
+        "2. Backend (Javalin)",
+        "3. Frontend (Vite)"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": [],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    }
+  ]
+}

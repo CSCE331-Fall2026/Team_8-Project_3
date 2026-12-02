@@ -43,3 +43,12 @@
     - The assistant traced the message to `AccessControl.java:39`, where `getUserByFirebaseId` finds no active row, and suggested comparing the uid and the `active` flag. It also confirmed which database the backend was connected to.
     - Decoding the token showed the real cause, which the user found: the dev shortcut in `getToken` signs out any account whose email differs from `VITE_DEV_CUSTOMER_EMAIL` and signs in as the dev account.
     - The fix was to sign in as a dev account only when nobody is signed in.
+
+## Session log 11/29
+
+### 1. User survey
+- **Prompt:**
+    - Lets say I designed a point of sales system that had customer, manager, kitchen, and cashier views. In the customer and cashier views, users can order meals. In the manager view, users can view reports and change prices. In kitchen view, users can see a list of inventory items. Write me a short survey that includes both Likert scale and open ended questions that each participant of the survey can do, using the following questions: \[attach large, overarching questions I want to ask\].
+
+- **Output:**
+    - The user survey

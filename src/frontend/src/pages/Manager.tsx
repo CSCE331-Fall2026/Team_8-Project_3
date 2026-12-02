@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import {
+  ManagerReports,
+  type HourlySalesRow,
+  type ProductUsageRow,
+  type RestockReportRow,
+  type SalesReportRow,
+} from "../components/ManagerReports";
 import { Button } from "../components/ui/button";
 import {
   Card,
@@ -30,6 +37,12 @@ interface Order {
   paymentMethod: string;
   orderTotal: number;
 }
+
+// Connect report data here when the reporting API is ready.
+const salesReportRows: SalesReportRow[] = [];
+const productUsageRows: ProductUsageRow[] = [];
+const restockReportRows: RestockReportRow[] = [];
+const hourlySalesRows: HourlySalesRow[] = [];
 
 function Manager() {
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -242,6 +255,13 @@ function Manager() {
           </CardContent>
         </Card>
       </div>
+
+      <ManagerReports
+        salesRows={salesReportRows}
+        productUsageRows={productUsageRows}
+        restockRows={restockReportRows}
+        hourlySalesRows={hourlySalesRows}
+      />
     </main>
   );
 }
