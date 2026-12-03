@@ -32,19 +32,10 @@ public class OrderController {
     // POST /orders
     public void placeOrder(Context ctx) throws SQLException {
         User caller = ctx.attribute("user");
-        PlaceOrderRequest body = ctx.bodyAsClass(PlaceOrderRequest.class);
-
-        PlaceOrderRequest request;
-        if (caller.userRole() == UserRole.CUSTOMER) {
-            request = new PlaceOrderRequest(
-                    caller.userId(), null, "online", body.paymentMethod(), body.lines());
-        } else {
-            request = new PlaceOrderRequest(
-                    body.customerId(), caller.userId(), "in_store", body.paymentMethod(), body.lines());
-        }
+        PlaceOrderRequest request = ctx.bodyAsClass(PlaceOrderRequest.class);
 
         try {
-            Order createdOrder = orderService.placeOrder(request);
+            Order createdOrder = orderService.placeOrder(request, caller);
             ctx.status(201).json(createdOrder);
         } catch (IllegalArgumentException e) {
             ctx.status(400).result(e.getMessage());
