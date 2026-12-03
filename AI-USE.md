@@ -43,3 +43,12 @@
     - The assistant traced the message to `AccessControl.java:39`, where `getUserByFirebaseId` finds no active row, and suggested comparing the uid and the `active` flag. It also confirmed which database the backend was connected to.
     - Decoding the token showed the real cause, which the user found: the dev shortcut in `getToken` signs out any account whose email differs from `VITE_DEV_CUSTOMER_EMAIL` and signs in as the dev account.
     - The fix was to sign in as a dev account only when nobody is signed in.
+
+## Session log 12/3
+
+### Reports Endpoint in Backend
+- **Prompts:**
+  - Port the sales, product usage, restock and X reports from Project 2 into the current framework
+- **Output:**
+  - Recommended a new `/reports` endpoint group, manager-only, where the backend calculates each report in SQL and query parameters filter it (date range, storage type).
+  - Read the Project 2 report controllers and ported their queries into a `ReportsRepository`, `ReportsService` and `ReportsController`.
