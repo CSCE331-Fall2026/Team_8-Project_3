@@ -7,31 +7,31 @@ random.seed(42)
 PEAK_DAYS = [datetime(2024, 10, 4), datetime(2025, 11, 26)]
 PEAK_COPIES = 2
 
-# menu_item_id, menu_item_name, premium_charge, menu_item_type
+# menu_item_id, menu_item_name, premium_charge, menu_item_type, image_path
 MENU_ITEMS = [
-    (1, "The Original Orange Chicken", 0.0, "entree"),
-    (2, "Honey Walnut Shrimp (Premium)", 2.50, "entree"),
-    (3, "Beijing Beef", 0.0, "entree"),
-    (4, "Broccoli Beef", 0.0, "entree"),
-    (5, "Grilled Teriyaki Chicken", 0.0, "entree"),
-    (6, "Kung Pao Chicken", 0.0, "entree"),
-    (7, "Honey Sesame Chicken Breast", 0.0, "entree"),
-    (8, "Black Pepper Chicken", 0.0, "entree"),
-    (9, "Mushroom Chicken", 0.0, "entree"),
-    (10, "String Bean Chicken Breast", 0.0, "entree"),
-    (11, "SweetFire Chicken Breast", 0.0, "entree"),
-    (12, "Black Pepper Sirloin Steak (Premium)", 2.50, "entree"),
-    (13, "Chow Mein", 0.0, "side"),
-    (14, "Fried Rice", 0.0, "side"),
-    (15, "Super Greens", 0.0, "side"),
-    (16, "White Steamed Rice", 0.0, "side"),
-    (17, "Brown Steamed Rice", 0.0, "side"),
-    (18, "Chicken Egg Roll", 2.00, "appetizer"),
-    (19, "Veggie Spring Roll", 1.75, "appetizer"),
-    (20, "Cream Cheese Rangoon", 2.35, "appetizer"),
-    (21, "Chicken Potstickers", 4.95, "appetizer"),
-    (22, "Apple Pie Roll", 2.25, "appetizer"),
-    (23, "Soda", 2.19, "drink"),
+    (1, "The Original Orange Chicken", 0.0, "entree", "orangechicken.png"),
+    (2, "Honey Walnut Shrimp (Premium)", 2.50, "entree", "honeywalnutshrimp.png"),
+    (3, "Beijing Beef", 0.0, "entree", "beijingbeef.png"),
+    (4, "Broccoli Beef", 0.0, "entree", "broccolibeef.png"),
+    (5, "Grilled Teriyaki Chicken", 0.0, "entree", "grilledteriyaki.png"),
+    (6, "Kung Pao Chicken", 0.0, "entree", "kungpaochicken.png"),
+    (7, "Honey Sesame Chicken Breast", 0.0, "entree", "honeysesamechicken.png"),
+    (8, "Black Pepper Chicken", 0.0, "entree", "blackpepperchicken.png"),
+    (9, "Mushroom Chicken", 0.0, "entree", "mushroomchicken.png"),
+    (10, "String Bean Chicken Breast", 0.0, "entree", "stringbeanchicken.png"),
+    (11, "SweetFire Chicken Breast", 0.0, "entree", None),
+    (12, "Black Pepper Sirloin Steak (Premium)", 2.50, "entree", "blackpepperbeef.png"),
+    (13, "Chow Mein", 0.0, "side", "chowmein.png"),
+    (14, "Fried Rice", 0.0, "side", "friedrice.png"),
+    (15, "Super Greens", 0.0, "side", "supergreen.png"),
+    (16, "White Steamed Rice", 0.0, "side", "whiterice.png"),
+    (17, "Brown Steamed Rice", 0.0, "side", None),
+    (18, "Chicken Egg Roll", 2.00, "appetizer", "eggroll.png"),
+    (19, "Veggie Spring Roll", 1.75, "appetizer", "spring_roll.png"),
+    (20, "Cream Cheese Rangoon", 2.35, "appetizer", "rangoon.png"),
+    (21, "Chicken Potstickers", 4.95, "appetizer", None),
+    (22, "Apple Pie Roll", 2.25, "appetizer", None),
+    (23, "Soda", 2.19, "drink", "drink.png"),
 ]
 
 # ingredient_id, ingredient_name, qty_in_stock, storage_type, ingredient_cost, min_qty_on_hand, measurement_units, shelf_life_days
@@ -103,15 +103,15 @@ MENU_INGREDIENT_MAP = {
 
 # Combo options for the code to pick from
 COMBOS = [
-    (1, "Bowl", 8.99),
-    (2, "Plate", 10.99),
-    (3, "Bigger Plate", 12.99),
-    (4, "A la carte", 4.99),
-    (5, "Drink", 2.99),
-    (6, "Bowl Combo", 10.99),
-    (7, "Plate Combo", 12.99),
-    (8, "Bigger Plate Combo", 14.99),
-    (9, "Appetizer", 0.00)
+    (1, "Bowl", 8.99, "orangechicken.png"),
+    (2, "Plate", 10.99, "plate.png"),
+    (3, "Bigger Plate", 12.99, "bigger_plate.png"),
+    (4, "A la carte", 4.99, "orangechicken.png"),
+    (5, "Drink", 2.99, "drink.png"),
+    (6, "Bowl Combo", 10.99, "orangechicken.png"),
+    (7, "Plate Combo", 12.99, "plate.png"),
+    (8, "Bigger Plate Combo", 14.99, "bigger_plate.png"),
+    (9, "Appetizer", 0.00, "spring_roll.png")
 ] 
 
 # Categorizing items
@@ -188,8 +188,9 @@ def generate_menu_items():
             "premium_charge": premium_charge,
             "menu_item_type": menu_item_type,
             "premium_reward_cost": points_for_price(premium_charge),
+            "image_path": image_path,
         }
-        for item_id, name, premium_charge, menu_item_type in MENU_ITEMS
+        for item_id, name, premium_charge, menu_item_type, image_path in MENU_ITEMS
     ]
 
 
@@ -270,8 +271,9 @@ def generate_combos():
             "combo_name": name,
             "combo_price": round(price, 2),
             "rewards_cost": points_for_price(price),
+            "image_path": image_path,
         }
-        for combo_id, name, price in COMBOS
+        for combo_id, name, price, image_path in COMBOS
     ]
 
 
@@ -376,7 +378,7 @@ def build_sql_script(mode="static", order_count=10):
 
         sql_script += build_insert_sql(
             "menu_items",
-            ["menu_item_id", "menu_item_name", "premium_charge", "menu_item_type", "premium_reward_cost"],
+            ["menu_item_id", "menu_item_name", "premium_charge", "menu_item_type", "premium_reward_cost", "image_path"],
             [
                 (
                     row["menu_item_id"],
@@ -384,6 +386,7 @@ def build_sql_script(mode="static", order_count=10):
                     row["premium_charge"],
                     row["menu_item_type"],
                     row["premium_reward_cost"],
+                    row["image_path"],
                 )
                 for row in static_rows["menu_items"]
             ],
@@ -422,9 +425,9 @@ def build_sql_script(mode="static", order_count=10):
         )
         sql_script += build_insert_sql(
             "combos",
-            ["combo_id", "combo_name", "combo_price", "rewards_cost"],
+            ["combo_id", "combo_name", "combo_price", "rewards_cost", "image_path"],
             [
-                (row["combo_id"], row["combo_name"], row["combo_price"], row["rewards_cost"])
+                (row["combo_id"], row["combo_name"], row["combo_price"], row["rewards_cost"], row["image_path"])
                 for row in static_rows["combos"]
             ],
         )

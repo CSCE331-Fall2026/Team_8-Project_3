@@ -6,6 +6,7 @@ import controllers.CombosController;
 import controllers.IngredientsController;
 import controllers.OrderController;
 import controllers.MenuController;
+import controllers.ReportsController;
 import controllers.UsersController;
 import database.Database;
 import firebase.AccessControl;
@@ -14,11 +15,13 @@ import repository.CombosRepository;
 import repository.IngredientRepository;
 import repository.MenuRepository;
 import repository.OrderRepository;
+import repository.ReportsRepository;
 import repository.UsersRepository;
 import services.CombosService;
 import services.IngredientService;
 import services.MenuService;
 import services.OrderService;
+import services.ReportsService;
 import services.UsersService;
 
 
@@ -57,6 +60,10 @@ public class App {
         IngredientService ingredientService = new IngredientService(ingredientRepository);
         IngredientsController ingredientsController = new IngredientsController(ingredientService);
 
+        ReportsRepository reportsRepository = new ReportsRepository(pool);
+        ReportsService reportsService = new ReportsService(reportsRepository);
+        ReportsController reportsController = new ReportsController(reportsService);
+
         UsersRepository usersRepository = new UsersRepository(pool);
         UsersService usersService = new UsersService(usersRepository);
         UsersController usersController = new UsersController(usersService);
@@ -67,6 +74,7 @@ public class App {
             orderController.registerRoutes(config);
             menuController.registerRoutes(config);
             ingredientsController.registerRoutes(config);
+            reportsController.registerRoutes(config);
             usersController.registerRoutes(config);
             config.bundledPlugins.enableCors(cors -> {
                 cors.addRule(rule -> rule.allowHost("http://localhost:5173", allowedOrigins()));
