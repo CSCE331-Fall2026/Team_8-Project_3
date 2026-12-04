@@ -77,7 +77,13 @@ public class App {
             reportsController.registerRoutes(config);
             usersController.registerRoutes(config);
             config.bundledPlugins.enableCors(cors -> {
-                cors.addRule(rule -> rule.allowHost("http://localhost:5173", allowedOrigins()));
+                cors.addRule(rule -> {
+                    String[] configured = allowedOrigins();
+                    String[] rest = new String[configured.length + 1];
+                    rest[0] = "http://localhost:5174";
+                    System.arraycopy(configured, 0, rest, 1, configured.length);
+                    rule.allowHost("http://localhost:5173", rest);
+                });
             });
         });
 

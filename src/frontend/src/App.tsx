@@ -7,6 +7,7 @@ import Customer from "./pages/Customer";
 import Kitchen from "./pages/Kitchen";
 import Login from "./pages/Login";
 import Manager from "./pages/Manager";
+import Profile from "./pages/Profile";
 
 export default function App() {
   return (
@@ -24,6 +25,9 @@ export default function App() {
           </Route>
           <Route element={<RequireRole allowedRoles={["manager"]} />}>
             <Route path="/manager" element={<Manager />} />
+          </Route>
+          <Route element={<RequireRole allowedRoles={["customer", "cashier", "kitchen", "manager"]} />}>
+            <Route path="/profile" element={<Profile />} />
           </Route>
         </Route>
         <Route path="/" element={<Login />} />
