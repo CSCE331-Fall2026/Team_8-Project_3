@@ -54,6 +54,7 @@ type CartItem = {
 
 function OrderScreen({ role }: { role: DevRole }) {
     const [cart, setCart] = useState<CartItem[]>([]);
+    const [editingId, setEditingId] = useState<string | null>(null);
     const total = cart.reduce(
         (sum, line) => sum + line.price * line.quantity,
         0,
@@ -101,21 +102,47 @@ function OrderScreen({ role }: { role: DevRole }) {
         setCart([]);
         setSelected([]);
         setMode(null);
+        setEditingId(null);
     };
 
     const handleBack = () => {
         setMode(null);
         setSelected([]);
+        setEditingId(null);
+    };
+
+    const removeFromCart = (id: string) => {
+        const line = cart.find((item) => item.id === id);
+        if (!line) return;
+        if (!window.confirm(`Remove ${line.name} from the cart?`)) return;
+        setCart((prev) => prev.filter((item) => item.id !== id));
+        if (editingId === id) {
+            setEditingId(null);
+            setMode(null);
+            setSelected([]);
+        }
     };
 
     const setQuantity = (id: string, change: number) => {
+        const line = cart.find((item) => item.id === id);
+        if (!line) return;
+        if (line.quantity + change <= 0) {
+            removeFromCart(id);
+            return;
+        }
         setCart((prev) =>
-            prev.map((line) =>
-                line.id === id
-                    ? { ...line, quantity: Math.max(0, line.quantity + change) }
-                    : line,
+            prev.map((item) =>
+                item.id === id
+                    ? { ...item, quantity: item.quantity + change }
+                    : item,
             ),
         );
+    };
+
+    const startEdit = (item: CartItem) => {
+        setEditingId(item.id);
+        setMode(item.name);
+        setSelected(item.items);
     };
 
     const addToCart = async () => {
@@ -123,15 +150,27 @@ function OrderScreen({ role }: { role: DevRole }) {
 
         const unitCount =
             mode === "Drink/App" ? Math.max(1, selected.length) : 1;
+        const price = PRICES[mode] * unitCount;
 
-        const item: CartItem = {
-            id: crypto.randomUUID(),
-            name: mode,
-            price: PRICES[mode] * unitCount,
-            quantity: 1,
-            items: selected,
-        };
-        setCart((prev) => [...prev, item]);
+        if (editingId) {
+            setCart((prev) =>
+                prev.map((line) =>
+                    line.id === editingId
+                        ? { ...line, name: mode, price, items: selected }
+                        : line,
+                ),
+            );
+            setEditingId(null);
+        } else {
+            const item: CartItem = {
+                id: crypto.randomUUID(),
+                name: mode,
+                price,
+                quantity: 1,
+                items: selected,
+            };
+            setCart((prev) => [...prev, item]);
+        }
         setMode(null);
         setSelected([]);
     };
@@ -212,7 +251,9 @@ function OrderScreen({ role }: { role: DevRole }) {
                         cart.map((item) => (
                             <div
                                 key={item.id}
-                                className="flex items-center justify-between gap-2 border-b p-3 last:border-b-0"
+                                className={`flex items-center justify-between gap-2 border-b p-3 last:border-b-0 ${
+                                    editingId === item.id ? "bg-muted" : ""
+                                }`}
                             >
                                 <div className="flex flex-col">
                                     <span className="font-medium">
@@ -227,7 +268,21 @@ function OrderScreen({ role }: { role: DevRole }) {
                                         ${item.price.toFixed(2)}
                                     </span>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => startEdit(item)}
+                                    >
+                                        Edit
+                                    </Button>
+                                    <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        onClick={() => removeFromCart(item.id)}
+                                    >
+                                        Remove
+                                    </Button>
                                     <Button
                                         variant="outline"
                                         size="sm"
@@ -268,7 +323,11 @@ function OrderScreen({ role }: { role: DevRole }) {
                         className="flex-1"
                         onClick={mode === null ? handleCheckout : addToCart}
                     >
-                        {mode === null ? "Check Out" : "Add"}
+                        {mode === null
+                            ? "Check Out"
+                            : editingId
+                              ? "Update"
+                              : "Add"}
                     </Button>
                 </div>
             </div>
@@ -287,7 +346,13 @@ function OrderScreen({ role }: { role: DevRole }) {
                             key={label}
                             variant={mode === label ? "default" : "secondary"}
                             className="flex-1 text-base"
-                            onClick={() => setMode(label)}
+                            onClick={() => {
+                                if (editingId && label !== mode) {
+                                    setEditingId(null);
+                                    setSelected([]);
+                                }
+                                setMode(label);
+                            }}
                         >
                             Add {label}
                         </Button>
