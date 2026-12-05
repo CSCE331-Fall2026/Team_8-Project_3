@@ -1,5 +1,5 @@
-import OrderScreen from "./OrderScreen";
+import CashierOrderScreen from "./CashierOrderScreen";
 
 export default function Cashier() {
-    return <OrderScreen role="cashier" />;
+    return <CashierOrderScreen role="cashier" />;
 }

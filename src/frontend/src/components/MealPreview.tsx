@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -691,10 +692,44 @@ function supportsWebGL() {
     }
 }
 
+function describeMeals(meals: PreviewMeal[]): string {
+    if (meals.length === 0) {
+        return "Empty 3D meal preview. Choose a meal size to start building your order.";
+    }
+    const descriptions = meals.map((meal) => {
+        const containerName = meal.size ?? "Meal";
+        if (meal.items.length === 0) {
+            return `empty ${containerName}`;
+        }
+        return `${containerName} with ${meal.items.map((item) => item.name).join(", ")}`;
+    });
+    return `Interactive 3D meal preview showing ${descriptions.join("; ")}. Use Left and Right arrow keys or the rotation buttons to rotate the view.`;
+}
+
 export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
     const hostRef = useRef<HTMLDivElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const stageRef = useRef<THREE.Group | null>(null);
     const syncRef = useRef<((meals: PreviewMeal[]) => void) | null>(null);
+    const pausedRef = useRef(false);
     const [supported] = useState(supportsWebGL);
+    const [autoRotatePaused, setAutoRotatePaused] = useState(() =>
+        typeof window !== "undefined"
+            ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            : false,
+    );
+
+    const previewDescription = describeMeals(meals);
+
+    useEffect(() => {
+        pausedRef.current = autoRotatePaused;
+    }, [autoRotatePaused]);
+
+    const rotateBy = (radians: number) => {
+        if (stageRef.current) {
+            stageRef.current.rotation.y += radians;
+        }
+    };
 
     useEffect(() => {
         const host = hostRef.current;
@@ -718,6 +753,9 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.domElement.style.touchAction = "pan-y";
         renderer.domElement.style.cursor = "grab";
+        renderer.domElement.setAttribute("role", "img");
+        renderer.domElement.setAttribute("aria-label", "3D meal preview");
+        canvasRef.current = renderer.domElement;
         host.appendChild(renderer.domElement);
 
         const scene = new THREE.Scene();
@@ -757,6 +795,7 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
 
         const stage = new THREE.Group();
         scene.add(stage);
+        stageRef.current = stage;
 
         const assets = createAssets();
         const mealNodes = new Map<string, MealNode>();
@@ -963,7 +1002,7 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
             const now = seconds();
             const dt = Math.min(now - last, 0.05);
             last = now;
-            if (!dragging && !reduced) stage.rotation.y += dt * 0.18;
+            if (!dragging && !reduced && !pausedRef.current) stage.rotation.y += dt * 0.18;
             mealNodes.forEach((node) => updateMeal(node, dt, now));
             dyingMeals = dyingMeals.filter((node) => {
                 updateMeal(node, dt, now);
@@ -983,6 +1022,8 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
             cancelAnimationFrame(raf);
             observer.disconnect();
             syncRef.current = null;
+            stageRef.current = null;
+            canvasRef.current = null;
             renderer.domElement.removeEventListener("pointerdown", onDown);
             renderer.domElement.removeEventListener("pointermove", onMove);
             renderer.domElement.removeEventListener("pointerup", onUp);
@@ -1001,14 +1042,81 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
 
     useEffect(() => {
         syncRef.current?.(meals);
-    }, [meals]);
+        canvasRef.current?.setAttribute("aria-label", previewDescription);
+    }, [meals, previewDescription]);
 
     return (
-        <div ref={hostRef} className="absolute inset-0">
-            {!supported && (
-                <p className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                    3D preview is not supported in this browser
-                </p>
+        <div
+            className="absolute inset-0 focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-ring"
+            tabIndex={supported ? 0 : undefined}
+            role="region"
+            aria-label={previewDescription}
+            onKeyDown={(event) => {
+                if (event.key === "ArrowLeft") {
+                    event.preventDefault();
+                    rotateBy(-0.4);
+                } else if (event.key === "ArrowRight") {
+                    event.preventDefault();
+                    rotateBy(0.4);
+                } else if (event.key === " " || event.key.toLowerCase() === "p") {
+                    event.preventDefault();
+                    setAutoRotatePaused((prev) => !prev);
+                }
+            }}
+        >
+            <div ref={hostRef} className="absolute inset-0">
+                {!supported && (
+                    <p className="flex h-full items-center justify-center p-4 text-center text-sm text-muted-foreground">
+                        {previewDescription}
+                    </p>
+                )}
+            </div>
+            {supported && meals.length > 0 && (
+                <div
+                    role="group"
+                    aria-label="3D meal preview rotation controls"
+                    className="absolute right-4 bottom-4 z-10 flex items-center gap-1.5 rounded-lg border border-input bg-background/95 p-1 shadow-sm"
+                >
+                    <button
+                        type="button"
+                        aria-label="Rotate meal preview left"
+                        onClick={() => rotateBy(-0.5)}
+                        className="inline-flex size-9 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                        <RotateCcw className="size-4" aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        aria-pressed={autoRotatePaused}
+                        aria-label={
+                            autoRotatePaused
+                                ? "Resume automatic preview rotation"
+                                : "Pause automatic preview rotation"
+                        }
+                        onClick={() => setAutoRotatePaused((prev) => !prev)}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                        {autoRotatePaused ? (
+                            <>
+                                <Play className="size-4" aria-hidden="true" />
+                                Play
+                            </>
+                        ) : (
+                            <>
+                                <Pause className="size-4" aria-hidden="true" />
+                                Pause
+                            </>
+                        )}
+                    </button>
+                    <button
+                        type="button"
+                        aria-label="Rotate meal preview right"
+                        onClick={() => rotateBy(0.5)}
+                        className="inline-flex size-9 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                        <RotateCw className="size-4" aria-hidden="true" />
+                    </button>
+                </div>
             )}
         </div>
     );

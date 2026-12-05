@@ -1,14 +1,23 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signOut } from "firebase/auth";
+import { Home, Keyboard, LogOut, User as UserIcon } from "lucide-react";
 import { auth } from "../lib/firebase";
 import { API_URL } from "../lib/api";
+import { isEditableTarget } from "../lib/shortcuts";
+import { useAuth } from "../context/AuthContext";
+import { homeForRole } from "./RequireRole";
+import { KeyboardShortcutsDialog } from "./KeyboardShortcutsDialog";
 import { Button } from "./ui/button";
 
 export default function UserLayout() {
     const navigate = useNavigate();
     const { pathname } = useLocation();
+    const { role } = useAuth();
     const [name, setName] = useState("");
+    const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+    const homePath = role ? homeForRole[role] : "/";
 
     // Look up the signed-in user's name whenever the auth state or page changes
     useEffect(() => {
@@ -32,6 +41,43 @@ export default function UserLayout() {
         });
     }, [pathname]);
 
+    const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+
+    // Global keyboard shortcuts (Alt+key modifiers per WCAG 2.1.4)
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.altKey && !event.ctrlKey && !event.metaKey) {
+                const key = event.key.toLowerCase();
+                if (key === "h" && role) {
+                    event.preventDefault();
+                    navigate(homeForRole[role]);
+                } else if (key === "p") {
+                    event.preventDefault();
+                    navigate("/profile");
+                } else if (key === "m") {
+                    event.preventDefault();
+                    const main = document.getElementById("main-content");
+                    main?.focus();
+                } else if (event.key === "/" || event.key === "?") {
+                    event.preventDefault();
+                    setShortcutsOpen((prev) => !prev);
+                }
+            } else if (
+                event.key === "?" &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.altKey &&
+                !isEditableTarget(event.target)
+            ) {
+                event.preventDefault();
+                setShortcutsOpen((prev) => !prev);
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [navigate, role]);
+
     async function handleSignOut() {
         await signOut(auth);
         navigate("/");
@@ -39,22 +85,77 @@ export default function UserLayout() {
 
     return (
         <div className="flex h-screen flex-col">
-            <header className="flex items-center justify-between border-b px-4 py-2">
-                <span className="text-sm font-medium">{name || "Not signed in"}</span>
-                <div className="flex items-center gap-2">
-                    {pathname !== "/profile" && (
-                        <Button variant="ghost" size="sm" nativeButton={false} render={<Link to="/profile" />}>
-                            Profile
+            <a href="#main-content" className="skip-link">
+                Skip to main content
+            </a>
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-4 py-2">
+                <div className="flex items-center gap-3">
+                    <span className="text-base font-semibold text-foreground">
+                        Panda Express POS
+                    </span>
+                    <span className="text-sm text-muted-foreground" aria-label="Signed in user">
+                        {name || "Not signed in"}
+                    </span>
+                </div>
+                <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-2">
+                    {role && (
+                        <Button
+                            variant={pathname === homePath ? "secondary" : "outline"}
+                            size="sm"
+                            nativeButton={false}
+                            render={
+                                <Link
+                                    to={homePath}
+                                    aria-current={pathname === homePath ? "page" : undefined}
+                                />
+                            }
+                        >
+                            <Home aria-hidden="true" />
+                            <span className={pathname === homePath ? "underline underline-offset-4 decoration-2" : ""}>
+                                Home
+                            </span>
                         </Button>
                     )}
+                    <Button
+                        variant={pathname === "/profile" ? "secondary" : "outline"}
+                        size="sm"
+                        nativeButton={false}
+                        render={
+                            <Link
+                                to="/profile"
+                                aria-current={pathname === "/profile" ? "page" : undefined}
+                            />
+                        }
+                    >
+                        <UserIcon aria-hidden="true" />
+                        <span className={pathname === "/profile" ? "underline underline-offset-4 decoration-2" : ""}>
+                            Profile
+                        </span>
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShortcutsOpen(true)}
+                        aria-haspopup="dialog"
+                        aria-expanded={shortcutsOpen}
+                    >
+                        <Keyboard aria-hidden="true" />
+                        Shortcuts
+                    </Button>
                     <Button variant="outline" size="sm" onClick={handleSignOut}>
+                        <LogOut aria-hidden="true" />
                         Sign out
                     </Button>
-                </div>
+                </nav>
             </header>
             <div className="min-h-0 flex-1 overflow-auto">
                 <Outlet />
             </div>
+            <KeyboardShortcutsDialog
+                open={shortcutsOpen}
+                onClose={closeShortcuts}
+                pathname={pathname}
+            />
         </div>
     );
 }
