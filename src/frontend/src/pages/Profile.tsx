@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Gift, Pencil } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Gift, Pencil } from "lucide-react";
 import { Button } from "../components/ui/button";
 import {
   Card,
@@ -34,7 +34,7 @@ const HOME: Record<string, string> = {
 const POINTS_PER_DOLLAR_REDEEMED = 90;
 
 const inputClass =
-  "w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -72,7 +72,7 @@ function Profile() {
     })();
   }, []);
 
-  const startEditing = () => {
+  const startEditing = useCallback(() => {
     if (!user) return;
     setFirstName(user.firstName);
     setLastName(user.lastName);
@@ -80,7 +80,29 @@ function Profile() {
     setSaveError(null);
     setSaved(false);
     setIsEditing(true);
-  };
+  }, [user]);
+
+  // Alt+E starts editing, Escape cancels editing
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && isEditing && !isSaving) {
+        event.preventDefault();
+        setIsEditing(false);
+      } else if (
+        event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        event.key.toLowerCase() === "e" &&
+        !isEditing &&
+        user
+      ) {
+        event.preventDefault();
+        startEditing();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isEditing, isSaving, startEditing, user]);
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
@@ -114,42 +136,56 @@ function Profile() {
   const initials = user ? `${user.firstName[0] ?? ""}${user.lastName[0] ?? ""}`.toUpperCase() : "";
 
   return (
-    <main className="min-h-full w-full bg-background p-4">
+    <main id="main-content" tabIndex={-1} className="min-h-full w-full bg-background p-4">
       <div className="mx-auto max-w-3xl">
-        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">My Profile</h1>
+            <h1 className="text-2xl font-bold text-foreground">My Profile</h1>
             <p className="text-sm text-muted-foreground">Account details and rewards</p>
           </div>
           <Button variant="outline" onClick={() => navigate(HOME[role] ?? "/customer")}>
-            <ArrowLeft />
+            <ArrowLeft aria-hidden="true" />
             Back
           </Button>
-        </header>
+        </div>
 
         {error && (
-          <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-            {error}
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
+          >
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+            <span>Error: {error}</span>
           </div>
         )}
 
         {isLoading && (
-          <p className="py-8 text-center text-sm text-muted-foreground">Loading profile...</p>
+          <p
+            role="status"
+            aria-live="polite"
+            className="py-8 text-center text-base text-muted-foreground"
+          >
+            Loading profile...
+          </p>
         )}
 
         {user && (
           <div className="grid gap-4">
             <Card>
               <CardContent className="flex items-center gap-4">
-                <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary text-xl font-semibold text-primary-foreground">
+                <div
+                  aria-hidden="true"
+                  className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary text-xl font-semibold text-primary-foreground"
+                >
                   {initials}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-xl font-semibold">
+                  <h2 className="truncate text-xl font-semibold text-foreground">
                     {user.firstName} {user.lastName}
-                  </p>
+                  </h2>
                   <p className="truncate text-sm text-muted-foreground">{user.email}</p>
-                  <span className="mt-1 inline-block rounded-full bg-muted px-2 py-0.5 text-xs font-medium capitalize">
+                  <span className="mt-1 inline-block rounded-full border border-border bg-muted px-2.5 py-0.5 text-sm font-medium capitalize text-foreground">
                     {role}
                   </span>
                 </div>
@@ -159,23 +195,25 @@ function Profile() {
             {role === "customer" && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Gift className="size-4" />
+                  <CardTitle as="h2" className="flex items-center gap-2">
+                    <Gift className="size-5" aria-hidden="true" />
                     Rewards
                   </CardTitle>
                   <CardDescription>Earn 10 points for every $1 you spend.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <p className="text-sm text-muted-foreground">Points balance</p>
-                    <p className="mt-1 text-2xl font-semibold">{points.toLocaleString()}</p>
+                    <p className="text-sm font-medium text-muted-foreground">Points balance</p>
+                    <p className="mt-1 text-2xl font-bold text-foreground">
+                      {points.toLocaleString()}
+                    </p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">Worth about</p>
-                    <p className="mt-1 text-2xl font-semibold">
+                    <p className="text-sm font-medium text-muted-foreground">Worth about</p>
+                    <p className="mt-1 text-2xl font-bold text-foreground">
                       ${(points / POINTS_PER_DOLLAR_REDEEMED).toFixed(2)}
                     </p>
-                    <p className="text-xs text-muted-foreground">toward menu items</p>
+                    <p className="text-sm text-muted-foreground">toward menu items</p>
                   </div>
                 </CardContent>
               </Card>
@@ -183,11 +221,11 @@ function Profile() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Account details</CardTitle>
+                <CardTitle as="h2">Account details</CardTitle>
                 {!isEditing && (
                   <CardAction>
                     <Button variant="outline" size="sm" onClick={startEditing}>
-                      <Pencil />
+                      <Pencil aria-hidden="true" />
                       Edit
                     </Button>
                   </CardAction>
@@ -195,37 +233,75 @@ function Profile() {
               </CardHeader>
               <CardContent>
                 {saved && !isEditing && (
-                  <p className="mb-3 text-sm text-green-700">Profile updated.</p>
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="mb-3 flex items-center gap-1.5 text-sm font-medium text-green-800"
+                  >
+                    <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                    Profile updated.
+                  </p>
                 )}
 
                 {isEditing ? (
                   <form onSubmit={handleSave} className="grid gap-3">
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="grid gap-1 text-sm">
+                      <label className="grid gap-1 text-sm font-medium text-foreground">
                         First name
-                        <input className={inputClass} value={firstName} required maxLength={50}
-                               onChange={(e) => setFirstName(e.target.value)} />
+                        <input
+                          className={inputClass}
+                          autoComplete="given-name"
+                          value={firstName}
+                          required
+                          maxLength={50}
+                          onChange={(e) => setFirstName(e.target.value)}
+                        />
                       </label>
-                      <label className="grid gap-1 text-sm">
+                      <label className="grid gap-1 text-sm font-medium text-foreground">
                         Last name
-                        <input className={inputClass} value={lastName} required maxLength={50}
-                               onChange={(e) => setLastName(e.target.value)} />
+                        <input
+                          className={inputClass}
+                          autoComplete="family-name"
+                          value={lastName}
+                          required
+                          maxLength={50}
+                          onChange={(e) => setLastName(e.target.value)}
+                        />
                       </label>
                     </div>
-                    <label className="grid gap-1 text-sm">
+                    <label className="grid gap-1 text-sm font-medium text-foreground">
                       Phone (optional)
-                      <input className={inputClass} type="tel" value={phoneNumber} maxLength={16}
-                             onChange={(e) => setPhoneNumber(e.target.value)} />
+                      <input
+                        className={inputClass}
+                        type="tel"
+                        autoComplete="tel"
+                        value={phoneNumber}
+                        maxLength={16}
+                        onChange={(e) => setPhoneNumber(e.target.value)}
+                      />
                     </label>
 
-                    {saveError && <p className="text-sm text-destructive">{saveError}</p>}
+                    {saveError && (
+                      <p
+                        role="alert"
+                        aria-live="assertive"
+                        className="flex items-center gap-1.5 text-sm font-medium text-destructive"
+                      >
+                        <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                        <span>Error: {saveError}</span>
+                      </p>
+                    )}
 
                     <div className="flex gap-2">
                       <Button type="submit" disabled={isSaving}>
                         {isSaving ? "Saving..." : "Save changes"}
                       </Button>
-                      <Button type="button" variant="outline" disabled={isSaving}
-                              onClick={() => setIsEditing(false)}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isSaving}
+                        onClick={() => setIsEditing(false)}
+                      >
                         Cancel
                       </Button>
                     </div>
@@ -233,20 +309,24 @@ function Profile() {
                 ) : (
                   <dl className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <dt className="text-xs text-muted-foreground">Name</dt>
-                      <dd>{user.firstName} {user.lastName}</dd>
+                      <dt className="text-sm font-medium text-muted-foreground">Name</dt>
+                      <dd className="text-base text-foreground">
+                        {user.firstName} {user.lastName}
+                      </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted-foreground">Email</dt>
-                      <dd className="break-all">{user.email}</dd>
+                      <dt className="text-sm font-medium text-muted-foreground">Email</dt>
+                      <dd className="break-all text-base text-foreground">{user.email}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted-foreground">Phone</dt>
-                      <dd>{user.phoneNumber || "Not provided"}</dd>
+                      <dt className="text-sm font-medium text-muted-foreground">Phone</dt>
+                      <dd className="text-base text-foreground">
+                        {user.phoneNumber || "Not provided"}
+                      </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted-foreground">Member since</dt>
-                      <dd>{formatDate(user.createdAt)}</dd>
+                      <dt className="text-sm font-medium text-muted-foreground">Member since</dt>
+                      <dd className="text-base text-foreground">{formatDate(user.createdAt)}</dd>
                     </div>
                   </dl>
                 )}

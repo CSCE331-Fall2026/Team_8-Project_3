@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import {
   Card,
   CardContent,
@@ -12,6 +12,7 @@ interface CollapsibleCardProps {
   title: string;
   description?: string;
   defaultOpen?: boolean;
+  headingLevel?: "h2" | "h3" | "h4";
   children: ReactNode;
 }
 
@@ -19,35 +20,43 @@ export function CollapsibleCard({
   title,
   description,
   defaultOpen = false,
+  headingLevel = "h2",
   children,
 }: CollapsibleCardProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  const panelId = `collapsible-${title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`;
+  const id = useId();
+  const headingId = `${id}-heading`;
+  const panelId = `${id}-panel`;
 
   return (
     <Card>
-      <button
-        type="button"
-        className="w-full cursor-pointer text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-        onClick={() => setIsOpen((open) => !open)}
-      >
-        <CardHeader className="grid-cols-[1fr_auto]">
-          <div>
-            <CardTitle>{title}</CardTitle>
-            {description && <CardDescription>{description}</CardDescription>}
-          </div>
-          <ChevronDown
-            aria-hidden="true"
-            className={`size-5 self-center text-muted-foreground transition-transform ${
-              isOpen ? "rotate-180" : ""
-            }`}
-          />
-        </CardHeader>
-      </button>
+      <CardHeader className="gap-1">
+        <CardTitle as={headingLevel} id={headingId}>
+          <button
+            type="button"
+            className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 rounded-lg text-left text-foreground outline-none hover:text-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            aria-expanded={isOpen}
+            aria-controls={panelId}
+            onClick={() => setIsOpen((open) => !open)}
+          >
+            <span>{title}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`size-5 shrink-0 text-foreground transition-transform ${
+                isOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+        </CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+      </CardHeader>
       {isOpen && (
-        <CardContent id={panelId} className="pt-4">
+        <CardContent
+          id={panelId}
+          role="region"
+          aria-labelledby={headingId}
+          className="pt-2"
+        >
           {children}
         </CardContent>
       )}

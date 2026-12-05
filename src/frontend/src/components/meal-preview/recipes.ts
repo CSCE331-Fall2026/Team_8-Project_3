@@ -1,5 +1,3 @@
-import { itemColor } from "../../lib/foodColors";
-
 export type MatKey = "food" | "glossy" | "matte" | "leaf" | "crisp";
 export type Orient = "flat" | "tumble" | "upright";
 
@@ -86,9 +84,15 @@ function side(name: string): Recipe {
     return { parts: [grains(2400, ["#fbf9f3", "#f3efe4", "#f7f4ec", "#ece7da"])] };
 }
 
+// The default model: anything we have no recipe for — a newly added menu item, say — is plated
+// as Orange Chicken rather than as featureless chunks
+function orangeChicken(): Recipe {
+    return { parts: [part(CHUNKS, "glossy", ["#e06f1c", "#d8641a", "#e87c28", "#cf5c16"], 32, 0.07, 0.07, "tumble", [0.85, 1.15])] };
+}
+
 function entree(name: string): Recipe {
     if (/orange/.test(name)) {
-        return { parts: [part(CHUNKS, "glossy", ["#e06f1c", "#d8641a", "#e87c28", "#cf5c16"], 32, 0.07, 0.07, "tumble", [0.85, 1.15])] };
+        return orangeChicken();
     }
     if (/beijing/.test(name)) {
         return {
@@ -188,8 +192,7 @@ function entree(name: string): Recipe {
             ],
         };
     }
-    const base = itemColor(name, "ENTREE");
-    return { parts: [part(CHUNKS, "glossy", [base], 29, 0.07, 0.07, "tumble", [0.85, 1.1])] };
+    return orangeChicken();
 }
 
 function appetizer(name: string): Recipe {

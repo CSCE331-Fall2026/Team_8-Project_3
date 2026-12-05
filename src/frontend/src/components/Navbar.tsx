@@ -29,7 +29,7 @@ export function Navbar({
         {(logo || brand || subtitle) && (
           <Link
             to={links[0]?.to ?? "/"}
-            className="group mr-auto flex items-center gap-4 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-white/50"
+            className="group mr-auto flex items-center gap-4 rounded-lg text-white no-underline outline-none hover:underline hover:underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {logo && <span className="grid shrink-0 place-items-center">{logo}</span>}
             {(brand || subtitle) && (
@@ -40,7 +40,7 @@ export function Navbar({
                   </span>
                 )}
                 {subtitle && (
-                  <span className="mt-1 block text-xs font-bold uppercase tracking-[0.18em] text-white/85">
+                  <span className="mt-1 block text-sm font-bold uppercase tracking-[0.12em] text-white">
                     {subtitle}
                   </span>
                 )}
@@ -50,17 +50,20 @@ export function Navbar({
         )}
 
         {links.length > 0 && (
-          <nav aria-label="Main navigation" className="order-3 flex w-full gap-1 overflow-x-auto lg:order-2 lg:ml-4 lg:w-auto">
+          <nav
+            aria-label="Primary navigation"
+            className="order-3 flex w-full gap-1.5 overflow-x-auto lg:order-2 lg:ml-4 lg:w-auto"
+          >
             {links.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
                 className={({ isActive }) =>
                   [
-                    "rounded-t-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300",
+                    "min-h-10 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white",
                     isActive
-                      ? "bg-primary text-white"
-                      : "text-neutral-300 hover:bg-white/10 hover:text-white",
+                      ? "bg-white text-foreground underline underline-offset-4 decoration-2"
+                      : "text-white underline underline-offset-4 decoration-white/60 hover:bg-black/25 hover:decoration-white",
                   ].join(" ")
                 }
               >
@@ -74,11 +77,8 @@ export function Navbar({
           <div className="order-2 ml-auto flex items-center gap-3 lg:order-3">
             {userName && (
               <div className="hidden text-right sm:block">
-                <p className="text-[0.65rem] font-bold uppercase tracking-wider text-neutral-400">
-                  Signed in as
-                </p>
-                <p className="max-w-48 truncate text-sm font-semibold text-white">
-                  {userName}
+                <p className="text-sm font-medium text-white">
+                  Signed in as <span className="font-bold">{userName}</span>
                 </p>
               </div>
             )}

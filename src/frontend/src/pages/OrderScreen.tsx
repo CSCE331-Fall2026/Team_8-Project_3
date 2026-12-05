@@ -1,10 +1,20 @@
-import { lazy, Suspense, useState, useEffect, useMemo, type FormEvent, type ReactNode } from "react";
-import { Check, ChevronLeft, Minus, Plus } from "lucide-react";
+import {
+    lazy,
+    Suspense,
+    useState,
+    useEffect,
+    useMemo,
+    useRef,
+    type FormEvent,
+    type ReactNode,
+} from "react";
+import { AlertCircle, Check, ChevronLeft, Minus, Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { toast } from "../components/ui/toast";
 import type { PreviewMeal } from "../components/MealPreview";
 import { apiFetch } from "../lib/api";
 import { itemColor } from "../lib/foodColors";
+import { isEditableTarget } from "../lib/shortcuts";
 import type { DevRole } from "../lib/firebase";
 
 const MealPreview = lazy(() => import("../components/MealPreview"));
@@ -58,6 +68,14 @@ const errorMessage = async (res: Response, fallback: string) => {
 
 type Step = "size" | "side" | "entrees" | "items" | "review";
 
+const STEP_LABELS: Record<Step, string> = {
+    size: "Size",
+    side: "Side",
+    entrees: "Entrees",
+    items: "Items",
+    review: "Review",
+};
+
 const stepsFor = (mode: string | null): Step[] =>
     mode && !CAPACITY[mode]
         ? ["size", "items", "review"]
@@ -89,10 +107,10 @@ type RewardsAccount = {
 
 // Touch-friendly sizes for kiosk and register use
 const actionClass = "h-12 px-5 text-base";
-const controlClass = "h-10 px-3 text-sm";
+const controlClass = "min-h-10 px-3 text-sm";
 
 const inputClass =
-    "h-12 min-w-0 flex-1 rounded-lg border bg-muted/40 px-4 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+    "h-12 min-w-0 flex-1 rounded-lg border border-input bg-background px-4 text-base text-foreground placeholder:text-muted-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 // "Orange Chicken, Orange Chicken, Broccoli" -> "2× Orange Chicken, Broccoli"
 const summarize = (names: string[]) => {
@@ -107,11 +125,13 @@ function Chip({
     item,
     selected,
     disabled,
+    shortcutNumber,
     onClick,
 }: {
     item: MenuItem;
     selected: boolean;
     disabled?: boolean;
+    shortcutNumber?: number;
     onClick: () => void;
 }) {
     return (
@@ -120,27 +140,40 @@ function Chip({
             aria-pressed={selected}
             disabled={disabled}
             onClick={onClick}
-            className={`flex min-h-14 w-full touch-manipulation items-center gap-3 rounded-xl border px-4 py-3 text-left text-base transition-colors active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 ${
+            className={`flex min-h-14 w-full touch-manipulation items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-base transition-colors active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                 selected
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-muted/50 text-foreground hover:bg-muted"
+                    ? "border-primary bg-primary font-semibold text-primary-foreground"
+                    : "border-input bg-muted/50 text-foreground hover:bg-muted"
             }`}
         >
             <span
-                className="size-3.5 shrink-0 rounded-full ring-2 ring-white/70"
+                aria-hidden="true"
+                className="size-3.5 shrink-0 rounded-full ring-2 ring-foreground/25"
                 style={{ backgroundColor: itemColor(item.menuItemName, item.menuItemType) }}
             />
             <span className="min-w-0 flex-1 leading-snug">
                 {item.menuItemName}
                 {item.premiumCharge > 0 && (
                     <span
-                        className={`block text-sm ${selected ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+                        className={`block text-sm font-normal ${selected ? "text-primary-foreground" : "text-muted-foreground"}`}
                     >
                         +${item.premiumCharge.toFixed(2)}
                     </span>
                 )}
             </span>
-            {selected && <Check className="size-5 shrink-0" aria-hidden />}
+            {shortcutNumber !== undefined && (
+                <kbd
+                    aria-hidden="true"
+                    className={`hidden shrink-0 rounded border px-1.5 py-0.5 font-mono text-sm sm:inline-block ${
+                        selected
+                            ? "border-primary-foreground/60 bg-black/20 text-primary-foreground"
+                            : "border-border bg-background text-muted-foreground"
+                    }`}
+                >
+                    Alt+{shortcutNumber}
+                </kbd>
+            )}
+            {selected && <Check className="size-5 shrink-0" aria-hidden="true" />}
         </button>
     );
 }
@@ -149,55 +182,75 @@ function CountChip({
     item,
     count,
     canAdd,
+    shortcutNumber,
     onAdd,
     onRemove,
 }: {
     item: MenuItem;
     count: number;
     canAdd: boolean;
+    shortcutNumber?: number;
     onAdd: () => void;
     onRemove: () => void;
 }) {
     const selected = count > 0;
     return (
         <div
-            className={`flex min-h-14 w-full items-center rounded-xl border transition-colors ${
+            className={`flex min-h-14 w-full items-center rounded-xl border-2 transition-colors ${
                 selected
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-muted/50 text-foreground hover:bg-muted"
-            } ${!selected && !canAdd ? "opacity-40" : ""}`}
+                    ? "border-primary bg-primary font-semibold text-primary-foreground"
+                    : "border-input bg-muted/50 text-foreground hover:bg-muted"
+            } ${!selected && !canAdd ? "opacity-45" : ""}`}
         >
             <button
                 type="button"
                 disabled={!canAdd}
                 onClick={onAdd}
-                aria-label={`Add ${item.menuItemName}`}
-                className="flex min-h-14 min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-xl px-4 py-3 text-left text-base active:scale-[0.98] disabled:pointer-events-none"
+                aria-label={
+                    selected
+                        ? `Add another ${item.menuItemName} (${count} currently selected)`
+                        : `Add ${item.menuItemName}`
+                }
+                className="flex min-h-14 min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-xl px-4 py-3 text-left text-base active:scale-[0.98] disabled:pointer-events-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
                 <span
-                    className="size-3.5 shrink-0 rounded-full ring-2 ring-white/70"
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 rounded-full ring-2 ring-foreground/25"
                     style={{ backgroundColor: itemColor(item.menuItemName, item.menuItemType) }}
                 />
                 <span className="min-w-0 flex-1 leading-snug">
                     {item.menuItemName}
                     {item.premiumCharge > 0 && (
                         <span
-                            className={`block text-sm ${selected ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+                            className={`block text-sm font-normal ${selected ? "text-primary-foreground" : "text-muted-foreground"}`}
                         >
                             +${item.premiumCharge.toFixed(2)}
                         </span>
                     )}
                 </span>
-                {selected && <span className="shrink-0 text-base font-semibold">×{count}</span>}
+                {shortcutNumber !== undefined && !selected && (
+                    <kbd
+                        aria-hidden="true"
+                        className="hidden shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-mono text-sm text-muted-foreground sm:inline-block"
+                    >
+                        Alt+{shortcutNumber}
+                    </kbd>
+                )}
+                {selected && (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-sm font-semibold">
+                        <Check className="size-4" aria-hidden="true" />
+                        ×{count}
+                    </span>
+                )}
             </button>
             {selected && (
                 <button
                     type="button"
                     onClick={onRemove}
                     aria-label={`Remove one ${item.menuItemName}`}
-                    className="mr-2 flex size-10 shrink-0 touch-manipulation items-center justify-center rounded-lg bg-primary-foreground/15 hover:bg-primary-foreground/25 active:scale-95"
+                    className="mr-2 flex size-10 shrink-0 touch-manipulation items-center justify-center rounded-lg border border-primary-foreground/70 bg-black/20 text-primary-foreground hover:bg-black/35 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
-                    <Minus className="size-5" aria-hidden />
+                    <Minus className="size-5" aria-hidden="true" />
                 </button>
             )}
         </div>
@@ -205,9 +258,23 @@ function CountChip({
 }
 
 function ChipGroup({ label, children }: { label?: string; children: ReactNode }) {
+    const headingId = label
+        ? `chip-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`
+        : undefined;
+
+    if (label) {
+        return (
+            <section aria-labelledby={headingId} className="flex flex-col gap-2.5">
+                <h2 id={headingId} className="text-base font-semibold text-foreground">
+                    {label}
+                </h2>
+                <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2">{children}</div>
+            </section>
+        );
+    }
+
     return (
         <div className="flex flex-col gap-2.5">
-            {label && <p className="text-sm font-medium text-muted-foreground">{label}</p>}
             <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2">{children}</div>
         </div>
     );
@@ -230,6 +297,10 @@ function OrderScreen({ role }: { role: DevRole }) {
     const [selected, setSelected] = useState<string[]>([]);
     const [menu, setMenu] = useState<MenuItem[]>([]);
     const [mode, setMode] = useState<string | null>(null);
+    const [announcement, setAnnouncement] = useState("");
+    const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+    const hasMountedRef = useRef(false);
+
     const activeMenu = menu.filter((m) => m.isActive !== false);
     const entrees = activeMenu.filter((m) => m.menuItemType === "ENTREE");
     const sides = activeMenu.filter((m) => m.menuItemType === "SIDE");
@@ -315,6 +386,15 @@ function OrderScreen({ role }: { role: DevRole }) {
             .catch((error) => console.error("Failed to fetch rewards:", error));
     }, [role]);
 
+    // Move focus to the step heading whenever the step changes so keyboard/SR users stay oriented
+    useEffect(() => {
+        if (!hasMountedRef.current) {
+            hasMountedRef.current = true;
+            return;
+        }
+        stepHeadingRef.current?.focus();
+    }, [step]);
+
     const previewMeals = useMemo<PreviewMeal[]>(() => {
         const typeOf = (name: string) =>
             menu.find((m) => m.menuItemName === name)?.menuItemType ?? "ENTREE";
@@ -347,11 +427,13 @@ function OrderScreen({ role }: { role: DevRole }) {
         setCart([]);
         resetDraft();
         setStep("size");
+        setAnnouncement("Order cleared.");
     };
 
     const chooseSize = (label: string) => {
         if (label !== mode) setSelected([]);
         setMode(label);
+        setAnnouncement(`${label} selected.`);
     };
 
     const toggleSide = (name: string) =>
@@ -387,6 +469,7 @@ function OrderScreen({ role }: { role: DevRole }) {
         if (!window.confirm(`Remove ${line.name} from the cart?`)) return;
         setCart((prev) => prev.filter((item) => item.id !== id));
         if (editingId === id) resetDraft();
+        setAnnouncement(`Removed ${line.name} from order.`);
     };
 
     const linePoints = (line: CartItem, quantity = line.quantity) => {
@@ -486,7 +569,11 @@ function OrderScreen({ role }: { role: DevRole }) {
             if (!res.ok) {
                 throw new Error((await res.text()) || "Customer not found");
             }
-            setAccount(await res.json());
+            const found: RewardsAccount = await res.json();
+            setAccount(found);
+            setAnnouncement(
+                `Found customer ${found.firstName} ${found.lastName} with ${(found.rewardsPoints ?? 0).toLocaleString()} points.`,
+            );
         } catch (e) {
             setAccount(null);
             setLookupError(e instanceof Error ? e.message : "Customer not found");
@@ -501,6 +588,7 @@ function OrderScreen({ role }: { role: DevRole }) {
         setCart((prev) =>
             prev.map((line) => ({ ...line, paidWithRewards: false })),
         );
+        setAnnouncement("Cleared customer lookup.");
     };
 
     const startEdit = (item: CartItem) => {
@@ -522,6 +610,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                         : line,
                 ),
             );
+            setAnnouncement(`Updated ${mode} in your order.`);
         } else {
             const item: CartItem = {
                 id: draftId,
@@ -532,6 +621,7 @@ function OrderScreen({ role }: { role: DevRole }) {
             };
             setCart((prev) => [...prev, item]);
             setDraftId(crypto.randomUUID());
+            setAnnouncement(`Added ${mode} to your order.`);
         }
         resetDraft();
         setStep("review");
@@ -608,6 +698,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                 title: "Order Placed!",
                 type: "success",
             });
+            setAnnouncement("Order placed successfully.");
             setCart([]);
             resetDraft();
             setStep("size");
@@ -669,6 +760,90 @@ function OrderScreen({ role }: { role: DevRole }) {
 
     const canGoBack = step !== "size" || cart.length > 0;
 
+    // Flat ordered list of current step options for Alt+1..Alt+9 shortcuts
+    const itemGroups =
+        step !== "items"
+            ? []
+            : (mode === "Single Item"
+                  ? [
+                        { label: "Entrees", items: entrees },
+                        { label: "Sides", items: sides },
+                        { label: "Appetizers", items: appetizers },
+                    ]
+                  : [{ label: "Drinks", items: drinks }]
+              ).filter((group) => group.items.length > 0);
+
+    // Order screen keyboard shortcuts (Alt+key modifiers per WCAG 2.1.4)
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape" && editingId && !isEditableTarget(event.target)) {
+                event.preventDefault();
+                resetDraft();
+                setStep("review");
+                return;
+            }
+
+            if (!event.altKey || event.ctrlKey || event.metaKey) return;
+
+            const key = event.key.toLowerCase();
+            // Support digit keys even when Shift is held (via event.code Digit1..Digit9)
+            const digitMatch = /^Digit([1-9])$/.exec(event.code);
+            const digit = digitMatch ? Number(digitMatch[1]) : key >= "1" && key <= "9" ? Number(key) : null;
+
+            // Alt+1 .. Alt+9 selects or adds options; Alt+Shift+1..9 decrements entrees
+            if (digit !== null) {
+                const index = digit - 1;
+                if (step === "size" && index < SIZES.length) {
+                    event.preventDefault();
+                    chooseSize(SIZES[index].label);
+                } else if (step === "side" && index < sides.length) {
+                    event.preventDefault();
+                    toggleSide(sides[index].menuItemName);
+                } else if (step === "entrees" && index < entrees.length) {
+                    event.preventDefault();
+                    const entreeName = entrees[index].menuItemName;
+                    if (event.shiftKey) {
+                        removeEntree(entreeName);
+                        setAnnouncement(`Removed one ${entreeName}.`);
+                    } else {
+                        addEntree(entreeName);
+                        setAnnouncement(`Added ${entreeName}.`);
+                    }
+                } else if (step === "items") {
+                    const flatItems = itemGroups.flatMap((g) => g.items);
+                    if (index < flatItems.length) {
+                        event.preventDefault();
+                        const toggle =
+                            mode === "Single Item" ? toggleSingle : toggleMulti;
+                        toggle(flatItems[index].menuItemName);
+                    }
+                }
+                return;
+            }
+
+            if ((key === "n" || event.key === "ArrowRight") && step !== "review" && canContinue) {
+                event.preventDefault();
+                goNext();
+            } else if ((key === "b" || event.key === "ArrowLeft") && canGoBack) {
+                event.preventDefault();
+                goBack();
+            } else if (key === "o" && step !== "review" && cart.length > 0) {
+                event.preventDefault();
+                openReview();
+            } else if (key === "c" && step === "review" && cart.length > 0) {
+                event.preventDefault();
+                void handleCheckout();
+            } else if (key === "a" && step === "review" && !returnStep) {
+                event.preventDefault();
+                resetDraft();
+                setStep("size");
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    });
+
     const copy: Record<Step, { title: string; subtitle: string }> = {
         size: {
             title: editingId ? "Change your meal" : "What are you having?",
@@ -703,17 +878,20 @@ function OrderScreen({ role }: { role: DevRole }) {
 
     const renderReview = () => (
         <div className="flex flex-col gap-4">
+            <h2 className="sr-only">Order items</h2>
             {cart.length === 0 ? (
-                <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
+                <p className="rounded-xl border border-border bg-muted/50 p-4 text-base text-muted-foreground">
                     Your order is empty.
                 </p>
             ) : (
-                <ul className="flex flex-col divide-y rounded-xl border">
+                <ul className="flex flex-col divide-y rounded-xl border border-border">
                     {cart.map((item) => (
                         <li key={item.id} className="flex flex-col gap-2 p-3">
                             <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
-                                    <p className="font-medium">{item.name}</p>
+                                    <h3 className="text-base font-semibold text-foreground">
+                                        {item.name}
+                                    </h3>
                                     {item.items.length > 0 && (
                                         <p className="text-sm text-muted-foreground">
                                             {summarize(item.items)}
@@ -725,7 +903,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                                         </p>
                                     )}
                                 </div>
-                                <span className="shrink-0 text-sm font-medium">
+                                <span className="shrink-0 text-base font-semibold">
                                     {item.paidWithRewards
                                         ? `${linePoints(item).toLocaleString()} pts`
                                         : `$${(unitPrice(item) * item.quantity).toFixed(2)}`}
@@ -737,39 +915,57 @@ function OrderScreen({ role }: { role: DevRole }) {
                                         variant="outline"
                                         size="icon-lg"
                                         className="size-10"
-                                        aria-label="Decrease quantity"
+                                        aria-label={`Decrease quantity of ${item.name}`}
                                         onClick={() => setQuantity(item.id, -1)}
                                     >
-                                        <Minus />
+                                        <Minus aria-hidden="true" />
                                     </Button>
-                                    <span className="w-8 text-center text-base font-medium">
+                                    <span
+                                        className="w-8 text-center text-base font-medium"
+                                        aria-label={`Quantity: ${item.quantity}`}
+                                    >
                                         {item.quantity}
                                     </span>
                                     <Button
                                         variant="outline"
                                         size="icon-lg"
                                         className="size-10"
-                                        aria-label="Increase quantity"
+                                        aria-label={`Increase quantity of ${item.name}`}
                                         onClick={() => setQuantity(item.id, 1)}
                                     >
-                                        <Plus />
+                                        <Plus aria-hidden="true" />
                                     </Button>
                                 </div>
                                 {canUsePoints(item.name) && (
                                     <Button
                                         variant={item.paidWithRewards ? "default" : "outline"}
                                         className={controlClass}
+                                        aria-pressed={item.paidWithRewards}
+                                        aria-label={
+                                            item.paidWithRewards
+                                                ? `Stop using rewards points for ${item.name}`
+                                                : `Use rewards points for ${item.name}`
+                                        }
                                         onClick={() => toggleRewards(item.id)}
                                     >
+                                        {item.paidWithRewards && (
+                                            <Check aria-hidden="true" />
+                                        )}
                                         {item.paidWithRewards ? "Using points" : "Use points"}
                                     </Button>
                                 )}
-                                <Button variant="ghost" className={controlClass} onClick={() => startEdit(item)}>
+                                <Button
+                                    variant="outline"
+                                    className={controlClass}
+                                    aria-label={`Edit ${item.name}`}
+                                    onClick={() => startEdit(item)}
+                                >
                                     Edit
                                 </Button>
                                 <Button
-                                    variant="ghost"
-                                    className={`${controlClass} text-destructive hover:text-destructive`}
+                                    variant="destructive"
+                                    className={controlClass}
+                                    aria-label={`Remove ${item.name} from order`}
                                     onClick={() => removeFromCart(item.id)}
                                 >
                                     Remove
@@ -781,14 +977,17 @@ function OrderScreen({ role }: { role: DevRole }) {
             )}
 
             {role === "customer" && account && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm font-medium text-muted-foreground">
                     Rewards balance: {pointsBalance.toLocaleString()} pts
                 </p>
             )}
 
             {role === "cashier" && (
                 <form className="flex flex-col gap-2" onSubmit={handleLookup}>
-                    <label className="text-xs font-medium text-muted-foreground" htmlFor="customer-lookup">
+                    <label
+                        className="text-sm font-medium text-foreground"
+                        htmlFor="customer-lookup"
+                    >
                         Rewards customer
                     </label>
                     <div className="flex gap-2">
@@ -797,20 +996,39 @@ function OrderScreen({ role }: { role: DevRole }) {
                             className={inputClass}
                             placeholder="Email, phone, or customer ID"
                             value={lookupQuery}
+                            aria-invalid={Boolean(lookupError)}
+                            aria-describedby={lookupError ? "customer-lookup-error" : undefined}
                             onChange={(event) => setLookupQuery(event.target.value)}
                         />
                         <Button type="submit" variant="outline" className={actionClass} disabled={lookingUp}>
-                            {lookingUp ? "Finding" : "Find"}
+                            {lookingUp ? "Finding..." : "Find"}
                         </Button>
                     </div>
-                    {lookupError && <p className="text-sm text-destructive">{lookupError}</p>}
+                    {lookupError && (
+                        <p
+                            id="customer-lookup-error"
+                            role="alert"
+                            className="flex items-center gap-1.5 text-sm font-medium text-destructive"
+                        >
+                            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                            <span>Error: {lookupError}</span>
+                        </p>
+                    )}
                     {account && (
-                        <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+                        <div
+                            role="status"
+                            className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm"
+                        >
                             <span>
                                 {account.firstName} {account.lastName} ·{" "}
                                 {pointsBalance.toLocaleString()} pts
                             </span>
-                            <Button type="button" variant="ghost" className={controlClass} onClick={clearCustomer}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className={controlClass}
+                                onClick={clearCustomer}
+                            >
                                 Clear
                             </Button>
                         </div>
@@ -819,7 +1037,7 @@ function OrderScreen({ role }: { role: DevRole }) {
             )}
 
             {cart.length > 0 && (
-                <div className="flex flex-col gap-1 border-t pt-3">
+                <div className="flex flex-col gap-1 border-t border-border pt-3">
                     <div className="flex items-center justify-between text-lg font-semibold">
                         <span>Total</span>
                         <span>${cashTotal.toFixed(2)}</span>
@@ -845,38 +1063,60 @@ function OrderScreen({ role }: { role: DevRole }) {
         switch (step) {
             case "size":
                 return (
-                    <div className="flex flex-col gap-2">
-                        {SIZES.map(({ label, detail }) => (
-                            <button
-                                key={label}
-                                type="button"
-                                aria-pressed={mode === label}
-                                onClick={() => chooseSize(label)}
-                                className={`flex min-h-16 items-center justify-between gap-3 rounded-xl border px-5 py-3.5 text-left transition-colors ${
-                                    mode === label
-                                        ? "border-primary bg-primary/5 ring-1 ring-primary"
-                                        : "border-border hover:bg-muted/50"
-                                }`}
-                            >
-                                <span>
-                                    <span className="block text-base font-medium">{label}</span>
-                                    <span className="block text-sm text-muted-foreground">{detail}</span>
-                                </span>
-                                <span className="text-base text-muted-foreground">
-                                    ${sizePrice(label).toFixed(2)}
-                                </span>
-                            </button>
-                        ))}
+                    <div className="flex flex-col gap-2.5" role="group" aria-label="Meal sizes">
+                        {SIZES.map(({ label, detail }, index) => {
+                            const isSelected = mode === label;
+                            return (
+                                <button
+                                    key={label}
+                                    type="button"
+                                    aria-pressed={isSelected}
+                                    onClick={() => chooseSize(label)}
+                                    className={`flex min-h-16 items-center justify-between gap-3 rounded-xl border-2 px-5 py-3.5 text-left transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isSelected
+                                            ? "border-primary bg-primary/10 text-foreground"
+                                            : "border-input bg-background hover:bg-muted/60"
+                                    }`}
+                                >
+                                    <span>
+                                        <span className="flex items-center gap-2 text-base font-semibold">
+                                            {label}
+                                            {isSelected && (
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-sm font-semibold text-primary-foreground">
+                                                    <Check className="size-3.5" aria-hidden="true" />
+                                                    Selected
+                                                </span>
+                                            )}
+                                        </span>
+                                        <span className="block text-sm text-muted-foreground">
+                                            {detail}
+                                        </span>
+                                    </span>
+                                    <span className="flex items-center gap-3">
+                                        <kbd
+                                            aria-hidden="true"
+                                            className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-sm text-muted-foreground sm:inline-block"
+                                        >
+                                            Alt+{index + 1}
+                                        </kbd>
+                                        <span className="text-base font-semibold text-foreground">
+                                            ${sizePrice(label).toFixed(2)}
+                                        </span>
+                                    </span>
+                                </button>
+                            );
+                        })}
                     </div>
                 );
             case "side":
                 return (
                     <ChipGroup>
-                        {sides.map((item) => (
+                        {sides.map((item, index) => (
                             <Chip
                                 key={item.menuItemId}
                                 item={item}
                                 selected={selected.includes(item.menuItemName)}
+                                shortcutNumber={index < 9 ? index + 1 : undefined}
                                 onClick={() => toggleSide(item.menuItemName)}
                             />
                         ))}
@@ -885,12 +1125,13 @@ function OrderScreen({ role }: { role: DevRole }) {
             case "entrees":
                 return (
                     <ChipGroup>
-                        {entrees.map((item) => (
+                        {entrees.map((item, index) => (
                             <CountChip
                                 key={item.menuItemId}
                                 item={item}
                                 count={countOf(item.menuItemName)}
                                 canAdd={selectedEntreeCount < entreeLimit}
+                                shortcutNumber={index < 9 ? index + 1 : undefined}
                                 onAdd={() => addEntree(item.menuItemName)}
                                 onRemove={() => removeEntree(item.menuItemName)}
                             />
@@ -898,31 +1139,28 @@ function OrderScreen({ role }: { role: DevRole }) {
                     </ChipGroup>
                 );
             case "items": {
-                const groups =
-                    mode === "Single Item"
-                        ? [
-                              { label: "Entrees", items: entrees },
-                              { label: "Sides", items: sides },
-                              { label: "Appetizers", items: appetizers },
-                          ]
-                        : [{ label: "Drinks", items: drinks }];
                 const toggle = mode === "Single Item" ? toggleSingle : toggleMulti;
+                let runningIndex = 0;
                 return (
                     <div className="flex flex-col gap-5">
-                        {groups
-                            .filter((group) => group.items.length > 0)
-                            .map((group) => (
-                                <ChipGroup key={group.label} label={group.label}>
-                                    {group.items.map((item) => (
+                        {itemGroups.map((group) => (
+                            <ChipGroup key={group.label} label={group.label}>
+                                {group.items.map((item) => {
+                                    runningIndex += 1;
+                                    const shortcutNum =
+                                        runningIndex <= 9 ? runningIndex : undefined;
+                                    return (
                                         <Chip
                                             key={item.menuItemId}
                                             item={item}
                                             selected={selected.includes(item.menuItemName)}
+                                            shortcutNumber={shortcutNum}
                                             onClick={() => toggle(item.menuItemName)}
                                         />
-                                    ))}
-                                </ChipGroup>
-                            ))}
+                                    );
+                                })}
+                            </ChipGroup>
+                        ))}
                     </div>
                 );
             }
@@ -949,16 +1187,27 @@ function OrderScreen({ role }: { role: DevRole }) {
                 : null;
 
     return (
-        <div className="theme-panda flex h-full w-full flex-col md:flex-row">
-            <section className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background md:w-1/2 md:flex-none md:border-r">
+        <main
+            id="main-content"
+            tabIndex={-1}
+            className="theme-panda flex h-full w-full flex-col md:flex-row"
+        >
+            <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+                {announcement}
+            </div>
+
+            <section
+                aria-labelledby="order-step-heading"
+                className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background md:w-1/2 md:flex-none md:border-r md:border-border"
+            >
                 <div className="flex h-16 shrink-0 items-center justify-between px-3 text-base">
                     {canGoBack ? (
                         <button
                             type="button"
                             onClick={goBack}
-                            className="inline-flex h-11 items-center gap-1 rounded-lg px-3 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            className="inline-flex h-11 items-center gap-1 rounded-lg border border-transparent px-3 font-medium text-foreground hover:border-border hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
-                            <ChevronLeft className="size-5" />
+                            <ChevronLeft className="size-5" aria-hidden="true" />
                             Back
                         </button>
                     ) : (
@@ -968,7 +1217,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                         <button
                             type="button"
                             onClick={openReview}
-                            className="inline-flex h-11 items-center rounded-lg px-3 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            className="inline-flex h-11 items-center rounded-lg border border-input px-3 font-medium text-foreground hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                             View order ({itemCount})
                         </button>
@@ -977,7 +1226,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                         <button
                             type="button"
                             onClick={handleClear}
-                            className="inline-flex h-11 items-center rounded-lg px-3 text-muted-foreground hover:bg-muted hover:text-destructive"
+                            className="inline-flex h-11 items-center rounded-lg border border-destructive/40 px-3 font-medium text-destructive hover:bg-destructive/10 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                             Clear order
                         </button>
@@ -985,28 +1234,48 @@ function OrderScreen({ role }: { role: DevRole }) {
                 </div>
 
                 <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-6 md:justify-center md:pb-10">
-                    <div className="flex gap-1.5" aria-hidden>
-                        {steps.map((s, i) => (
-                            <span
-                                key={s}
-                                className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-                                    i <= stepIndex ? "bg-primary" : "bg-border"
-                                }`}
-                            />
-                        ))}
+                    <div className="flex flex-col gap-1.5">
+                        <p className="text-sm font-medium text-muted-foreground">
+                            Step {stepIndex + 1} of {steps.length}: {STEP_LABELS[step]}
+                        </p>
+                        <div
+                            role="progressbar"
+                            aria-label="Order progress"
+                            aria-valuemin={1}
+                            aria-valuemax={steps.length}
+                            aria-valuenow={stepIndex + 1}
+                            aria-valuetext={`Step ${stepIndex + 1} of ${steps.length}: ${STEP_LABELS[step]}`}
+                            className="flex gap-1.5"
+                        >
+                            {steps.map((s, i) => (
+                                <span
+                                    key={s}
+                                    className={`h-2 flex-1 rounded-full border transition-colors duration-300 ${
+                                        i <= stepIndex
+                                            ? "border-primary bg-primary"
+                                            : "border-input bg-muted"
+                                    }`}
+                                />
+                            ))}
+                        </div>
                     </div>
 
-                    <h1 className="mt-6 text-2xl font-semibold tracking-tight">
+                    <h1
+                        id="order-step-heading"
+                        ref={stepHeadingRef}
+                        tabIndex={-1}
+                        className="mt-5 text-2xl font-bold tracking-tight text-foreground focus:outline-none"
+                    >
                         {copy[step].title}
                     </h1>
                     <p className="mt-1 text-base text-muted-foreground">{copy[step].subtitle}</p>
 
                     <div className="mt-6 min-h-40 flex-1 md:flex-none">{renderBody()}</div>
 
-                    <div className="sticky bottom-0 -mx-6 mt-8 flex gap-2 border-t bg-background/95 px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+                    <div className="sticky bottom-0 -mx-6 mt-8 flex gap-2 border-t border-border bg-background/95 px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
                         {canGoBack && (step !== "review" || returnStep) && (
                             <Button variant="outline" className={actionClass} onClick={goBack}>
-                                <ChevronLeft className="size-5" />
+                                <ChevronLeft className="size-5" aria-hidden="true" />
                                 Back
                             </Button>
                         )}
@@ -1036,7 +1305,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                             <>
                                 {editingId && (
                                     <Button
-                                        variant="ghost"
+                                        variant="outline"
                                         className={actionClass}
                                         onClick={() => {
                                             resetDraft();
@@ -1063,17 +1332,31 @@ function OrderScreen({ role }: { role: DevRole }) {
                 </div>
             </section>
 
-            <section className="relative order-first h-52 shrink-0 overflow-hidden border-b bg-[#f5f5f5] md:order-none md:h-auto md:flex-1 md:border-b-0">
-                <Suspense fallback={null}>
+            <section
+                aria-labelledby="meal-preview-heading"
+                className="relative order-first h-56 shrink-0 overflow-hidden border-b border-border bg-[#f5f5f5] md:order-none md:h-auto md:flex-1 md:border-b-0"
+            >
+                <h2 id="meal-preview-heading" className="sr-only">
+                    3D Meal Preview
+                </h2>
+                <Suspense
+                    fallback={
+                        <p className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                            Loading 3D meal preview...
+                        </p>
+                    }
+                >
                     <MealPreview meals={previewMeals} />
                 </Suspense>
                 <div className="pointer-events-none absolute inset-x-0 top-0 p-4 md:p-6">
                     {previewTitle ? (
                         <>
-                            <p className="text-xs font-medium text-primary">
+                            <p className="text-sm font-semibold text-primary">
                                 {step === "review" ? "Ready to check out" : "Building"}
                             </p>
-                            <p className="mt-1 text-lg font-medium">{previewTitle}</p>
+                            <p className="mt-1 text-lg font-semibold text-foreground">
+                                {previewTitle}
+                            </p>
                             {previewDetail && (
                                 <p className="mt-0.5 hidden max-w-md text-sm text-muted-foreground md:block">
                                     {previewDetail}
@@ -1085,18 +1368,15 @@ function OrderScreen({ role }: { role: DevRole }) {
                 {previewMeals.length === 0 && (
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center">
                         <div>
-                            <p className="text-xs font-medium text-primary">Your meal</p>
-                            <p className="mt-1 text-lg font-medium">
+                            <p className="text-sm font-semibold text-primary">Your meal</p>
+                            <p className="mt-1 text-lg font-semibold text-foreground">
                                 Pick a size to start building.
                             </p>
                         </div>
                     </div>
                 )}
-                <p className="pointer-events-none absolute bottom-4 right-6 hidden text-xs text-muted-foreground md:block">
-                    Drag to rotate
-                </p>
             </section>
-        </div>
+        </main>
     );
 }
 

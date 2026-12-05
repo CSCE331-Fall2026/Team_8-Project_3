@@ -4,6 +4,7 @@ import {
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
 } from "firebase/auth";
+import { AlertCircle } from "lucide-react";
 import { auth } from "../lib/firebase";
 import { API_URL } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -18,7 +19,8 @@ const ROLES = [
     { value: "manager", label: "Manager" },
 ];
 
-// TODO loading spinner when logging in
+const fieldClass =
+    "mt-1 w-full min-h-11 rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 // Calls the backend with the signed-in user's token
 async function backend(path: string, init: RequestInit = {}) {
@@ -83,72 +85,225 @@ export default function Login() {
     }
 
     if (loading || (user && role)) {
-        return <p className="p-4">Loading...</p>;
+        return (
+            <main id="main-content" tabIndex={-1} className="min-h-screen flex items-center justify-center p-6">
+                <p role="status" aria-live="polite" className="text-base text-muted-foreground">
+                    Loading your account...
+                </p>
+            </main>
+        );
     }
 
+    const headingText = showProfile
+        ? "Finish your profile"
+        : mode === "signin"
+          ? "Sign in"
+          : "Create account";
+
     return (
-        <div className="min-h-screen flex items-center justify-center p-4">
-            <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-3">
-                <h1 className="text-2xl font-bold">
-                    {showProfile
-                        ? "Finish your profile"
-                        : mode === "signin"
-                          ? "Sign in"
-                          : "Create account"}
-                </h1>
+        <div className="min-h-screen bg-background">
+            <a href="#main-content" className="skip-link">
+                Skip to main content
+            </a>
+            <main
+                id="main-content"
+                tabIndex={-1}
+                className="min-h-screen flex items-center justify-center p-4"
+            >
+                <form
+                    onSubmit={handleSubmit}
+                    aria-labelledby="login-heading"
+                    className="w-full max-w-md space-y-4 rounded-xl border border-border bg-card p-6 shadow-sm"
+                >
+                    <div className="space-y-1">
+                        <p className="text-sm font-semibold uppercase tracking-wide text-[#b81d13]">
+                            Panda Express POS
+                        </p>
+                        <h1 id="login-heading" className="text-2xl font-bold text-foreground">
+                            {headingText}
+                        </h1>
+                        <p className="text-sm text-muted-foreground">
+                            {showProfile
+                                ? "Tell us your name and role to finish setting up your account."
+                                : mode === "signin"
+                                  ? "Enter your email and password to continue."
+                                  : "Create a new account with an email and password."}
+                        </p>
+                    </div>
 
-                {!showProfile && (
-                    <>
-                        <input className="w-full border rounded p-2" type="email"
-                               placeholder="Email" value={email} required
-                               onChange={(e) => setEmail(e.target.value)} />
-                        <input className="w-full border rounded p-2" type="password"
-                               placeholder="Password" value={password} required minLength={6}
-                               onChange={(e) => setPassword(e.target.value)} />
-                    </>
-                )}
+                    {!showProfile && (
+                        <>
+                            <div>
+                                <label
+                                    htmlFor="login-email"
+                                    className="block text-sm font-medium text-foreground"
+                                >
+                                    Email address
+                                </label>
+                                <input
+                                    id="login-email"
+                                    className={fieldClass}
+                                    type="email"
+                                    autoComplete="email"
+                                    value={email}
+                                    required
+                                    aria-invalid={Boolean(error)}
+                                    aria-describedby={error ? "login-error" : undefined}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                />
+                            </div>
+                            <div>
+                                <label
+                                    htmlFor="login-password"
+                                    className="block text-sm font-medium text-foreground"
+                                >
+                                    Password
+                                </label>
+                                <input
+                                    id="login-password"
+                                    className={fieldClass}
+                                    type="password"
+                                    autoComplete={
+                                        mode === "signin" ? "current-password" : "new-password"
+                                    }
+                                    value={password}
+                                    required
+                                    minLength={6}
+                                    aria-invalid={Boolean(error)}
+                                    aria-describedby={
+                                        [
+                                            mode === "register" ? "password-hint" : null,
+                                            error ? "login-error" : null,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" ") || undefined
+                                    }
+                                    onChange={(e) => setPassword(e.target.value)}
+                                />
+                                {mode === "register" && (
+                                    <p id="password-hint" className="mt-1 text-sm text-muted-foreground">
+                                        Must be at least 6 characters.
+                                    </p>
+                                )}
+                            </div>
+                        </>
+                    )}
 
-                {showProfile && (
-                    <>
-                        <input className="w-full border rounded p-2" placeholder="First name"
-                               value={firstName} required
-                               onChange={(e) => setFirstName(e.target.value)} />
-                        <input className="w-full border rounded p-2" placeholder="Last name"
-                               value={lastName} required
-                               onChange={(e) => setLastName(e.target.value)} />
-                        <input className="w-full border rounded p-2" placeholder="Phone (optional)"
-                               value={phoneNumber}
-                               onChange={(e) => setPhoneNumber(e.target.value)} />
-                        <label className="block text-sm">
-                            I am a:
-                            <select className="mt-1 w-full border rounded p-2" value={userRole}
-                                    onChange={(e) => setUserRole(e.target.value)}>
-                                {ROLES.map((r) => (
-                                    <option key={r.value} value={r.value}>{r.label}</option>
-                                ))}
-                            </select>
-                        </label>
-                    </>
-                )}
+                    {showProfile && (
+                        <>
+                            <div>
+                                <label
+                                    htmlFor="profile-first-name"
+                                    className="block text-sm font-medium text-foreground"
+                                >
+                                    First name
+                                </label>
+                                <input
+                                    id="profile-first-name"
+                                    className={fieldClass}
+                                    autoComplete="given-name"
+                                    value={firstName}
+                                    required
+                                    onChange={(e) => setFirstName(e.target.value)}
+                                />
+                            </div>
+                            <div>
+                                <label
+                                    htmlFor="profile-last-name"
+                                    className="block text-sm font-medium text-foreground"
+                                >
+                                    Last name
+                                </label>
+                                <input
+                                    id="profile-last-name"
+                                    className={fieldClass}
+                                    autoComplete="family-name"
+                                    value={lastName}
+                                    required
+                                    onChange={(e) => setLastName(e.target.value)}
+                                />
+                            </div>
+                            <div>
+                                <label
+                                    htmlFor="profile-phone"
+                                    className="block text-sm font-medium text-foreground"
+                                >
+                                    Phone number (optional)
+                                </label>
+                                <input
+                                    id="profile-phone"
+                                    className={fieldClass}
+                                    type="tel"
+                                    autoComplete="tel"
+                                    value={phoneNumber}
+                                    onChange={(e) => setPhoneNumber(e.target.value)}
+                                />
+                            </div>
+                            <div>
+                                <label
+                                    htmlFor="profile-role"
+                                    className="block text-sm font-medium text-foreground"
+                                >
+                                    Account role
+                                </label>
+                                <select
+                                    id="profile-role"
+                                    className={fieldClass}
+                                    value={userRole}
+                                    onChange={(e) => setUserRole(e.target.value)}
+                                >
+                                    {ROLES.map((r) => (
+                                        <option key={r.value} value={r.value}>
+                                            {r.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </>
+                    )}
 
-                {error && <p className="text-red-600 text-sm">{error}</p>}
+                    {error && (
+                        <div
+                            id="login-error"
+                            role="alert"
+                            aria-live="assertive"
+                            className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
+                        >
+                            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                            <span>Error: {error}</span>
+                        </div>
+                    )}
 
-                <button className="w-full rounded bg-red-700 text-white p-2 disabled:opacity-50"
-                        disabled={busy}>
-                    {showProfile
-                        ? "Save and continue"
-                        : mode === "signin"
-                          ? "Sign in"
-                          : "Create account"}
-                </button>
-
-                {!showProfile && (
-                    <button type="button" className="w-full text-sm underline"
-                            onClick={() => setMode(mode === "signin" ? "register" : "signin")}>
-                        {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}
+                    <button
+                        type="submit"
+                        className="w-full min-h-11 rounded-lg bg-[#b81d13] px-4 py-2.5 text-base font-medium text-white transition-colors hover:bg-[#96160e] disabled:opacity-55 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        disabled={busy}
+                    >
+                        {busy
+                            ? "Please wait..."
+                            : showProfile
+                              ? "Save and continue"
+                              : mode === "signin"
+                                ? "Sign in"
+                                : "Create account"}
                     </button>
-                )}
-            </form>
+
+                    {!showProfile && (
+                        <button
+                            type="button"
+                            className="w-full min-h-11 rounded-lg px-3 py-2 text-base font-medium text-foreground underline underline-offset-4 decoration-2 hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            onClick={() => {
+                                setError("");
+                                setMode(mode === "signin" ? "register" : "signin");
+                            }}
+                        >
+                            {mode === "signin"
+                                ? "New here? Create an account"
+                                : "Have an account? Sign in"}
+                        </button>
+                    )}
+                </form>
+            </main>
         </div>
     );
 }
