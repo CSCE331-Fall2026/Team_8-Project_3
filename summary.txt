@@ -1,0 +1,165 @@
+SUMMARY OF CHAT: Rewards ordering + redesigned 3D order screen (Team_8-Project_3)
+=============================================================================
+
+1. ISSUE #64: REWARDS ORDERING (done)
+   https://github.com/CSCE331-Fall2026/Team_8-Project_3/issues/64
+   - Customers can pay for order lines with rewards points; cashiers can look up a
+     customer and spend that customer's points.
+   - Backend (Java/Javalin):
+     * UsersRepository: getCustomerByEmail, getCustomersByPhoneDigits
+     * UsersService.lookupCustomer(query): matches by email, user id (up to 9 digits)
+       or phone number digits
+     * UsersController: GET /users/lookup (CASHIER, MANAGER), registered before
+       /users/{userID}
+     * OrderRepository.placeOrder already handled paidWithRewards, rewards_spent and
+       rewards_earned. Combos cost 90 points per dollar; customers earn 10 points
+       per cash dollar.
+   - Known gaps:
+     * The backend must be restarted for /users/lookup to work.
+     * Combo type 9 (Appetizer) is missing from the seed data in raw_tables.sql,
+       so appetizer lines may fail with a foreign-key error.
+     * Checkout and the cashier view were never tested live.
+
+2. ORDER SCREEN REDESIGN (src/frontend/src/pages/OrderScreen.tsx)
+   - Split screen modeled on the onboarding video: steps on the left (size -> side
+     -> entrees -> review, or size -> items -> review for Single Item and Drink/App),
+     live 3D preview on the right.
+   - Panda Express red via a .theme-panda class in index.css (#da291c).
+   - Large tap-friendly option tiles, a sticky footer on mobile, Back navigation
+     (including back out of the review screen), and edit/remove for cart lines.
+   - The preview is lazy-loaded with React.lazy.
+
+3. 3D PREVIEW (three.js r0.187)
+   Files:
+   - src/frontend/src/components/MealPreview.tsx
+       Containers, compartments, piling of pieces, drop animation, scene setup.
+   - src/frontend/src/components/meal-preview/foodGeometry.ts
+       Procedural food geometry with baked vertex colors.
+   - src/frontend/src/components/meal-preview/recipes.ts
+       Which pieces make up each dish (counts, colors, sizes). Fields:
+       perArea = pieces per unit of floor area (used by sides); spread = fill the
+       compartment evenly instead of heaping in the middle.
+   - src/frontend/src/lib/foodColors.ts
+       Colors for the dots on the menu tiles.
+   Current state:
+   - Plates are concave with full-height dividers (the side gets one half, each
+     entree gets its own section). The bowl shape is unchanged.
+   - Bowls: all items share one pile, so the entree lands on top of the side
+     (syncBowl in MealPreview.tsx). Other containers use one pile per compartment
+     (syncSections).
+   - Removed the solid base layers and sauce discs. Sides are built entirely from
+     pieces (rice grains, noodles, etc.), with the count scaled by compartment area.
+   - Piles are capped in height (PLATE_PILE, BOWL_HEAP). Pieces settle into the
+     gaps of the layer below; their stacking radius is capped at 0.07.
+   - The drop animation is computed from elapsed time, so a slow or throttled tab
+     no longer leaves pieces hanging in mid-air (this caused the "stacks too high"
+     bug).
+   - Reworked assets:
+     * Broccoli beef: thin wavy slices; teriyaki: charred grilled pieces.
+     * Honey walnut shrimp: battered C-shaped shrimp with candied walnuts.
+     * Mushroom slices: pale faces with browned edges; zucchini: green skin with
+       pale flesh.
+     * Bigger egg roll, spring roll and apple pie roll; potsticker with a pleated
+       crest and a seared bottom.
+   - Tray: 2.6 x 1.6 with a paper liner; items laid out in a grid of up to 2 rows.
+
+4. LAST ROUND OF PREVIEW WORK (done, checked in the browser)
+   - Rangoon: rebuilt as a puffed pouch with four crisp petals leaning out of the
+     pinch (ExtrudeGeometry, rotated in 90-degree steps), then scaled 1.3x so it
+     sits alongside a potsticker. Reads as a crab rangoon, not a flat star.
+   - Potsticker: the golden top colors (#e8cf9a / #d9b878, crest #c99a5a) are in.
+   - Multi-piece appetizers now line up side by side instead of overlapping:
+     Part.gap (recipes.ts) and a branch in planItem (MealPreview.tsx). One shared
+     heading keeps the pieces parallel, the row is centered in its compartment with
+     a small drift, and a row too long for the compartment shrinks whole (squeeze,
+     floor 0.55) so the pieces never overlap. gap: spring roll 0.13, potsticker
+     0.14, rangoon 0.26; single-piece servings pass 0 and are simply centered.
+   - Apple pie roll: was a smooth orange brick. Now pieRoll() - a rounded box
+     crowned in the middle and pinched flat at the sealed ends, with real crinkle.
+   - Broccoli beef: beef slices lightened (#7a4827 / #6b3d20 / #55301a) with softer
+     grain; florets scaled 1.0-1.2 instead of 1.2-1.45.
+   - Honey walnut shrimp: plumper and golden (#eacf9c / #d9a860) instead of white.
+   - dice (chicken, steak, black pepper, kung pao): more segments and a higher
+     jitter frequency, so the pieces stop reading as cubes. Sirloin lightened.
+   - Lesson worth keeping: a noise wavelength (2*pi/freq) needs several vertices to
+     sample it, for both jitter() and the finish() paint. Raise freq past that and
+     it aliases -
+     the geometry stays smooth and the colors average out to one flat tone. That is
+     what made the apple pie roll look like plastic.
+
+5. PILE PHYSICS (rewritten: pieces were floating, worst on chow mein and greens)
+   Three separate bugs in MealPreview.tsx, all fixed:
+   - Pieces were seated as if every geometry were centered on its origin
+     (y = base + thick * 0.4). Broccoli florets and the cup are built from their
+     base upward, so they hovered. createAssets now measures each geometry's
+     bounding box (assets.bottoms) and planItem seats the piece on its real
+     underside, sunk 15% into what is below it.
+   - HeightField.place read and wrote a disc of at most 0.07 around the piece's
+     center. A noodle is up to 0.56 long, so its ends hung over whatever happened
+     to be there and later pieces never saw its body. place now walks a line of
+     discs along the piece's own x axis (span, derived from foot), so a long piece
+     reads and writes the ground over its whole length. planItem picks the heading
+     first and reuses it for both the rotation and the span.
+   - place rested a piece on the HIGHEST cell under it, which is correct for a rigid
+     body but reads as floating. It now rests at SETTLE (0.45) of the way from the
+     average ground under the footprint up to the peak, clamped between the
+     container floor and the ceiling, so pieces nestle in.
+   - Pieces were always laid flat, so on a curved surface they bridged the curve and
+     left a gap underneath. groundNormal() probes the field on either side of a
+     piece before it is placed and tilts it onto the slope (MAX_SLOPE 0.85, about
+     40 degrees - below the slope of the bowl wall a piece stops following the
+     surface and its downhill edge cuts through it). Tumbled pieces and the drink
+     cup are left upright.
+   - MEASURE, DO NOT EYEBALL. Three rounds of this were spent guessing from
+     screenshots. Logging each item's min/max piece height against the container
+     floor found the real bug in one shot, and the arithmetic in "layers" below is
+     what actually settles whether a pile is too tall.
+   - The bowl of chow mein was not resting high, it was inflated. Every piece raised
+     the whole of its footprint by 0.7 of its thickness, which assumes pieces stack
+     like bricks. Noodles lay down about 10 layers (perArea 120 x the 0.088 of area
+     one noodle writes), so the nest grew to 0.6 and saturated the BOWL_HEAP
+     ceiling - a mat of noodles hovering at the rim. Every other side lays down less
+     than one layer, which is why only chow mein showed it. Part.pack (default 0.7,
+     noodles 0.22) is how much of its thickness a piece adds once it has woven into
+     the ones below; the nest now tops out at 0.41, under the 0.52 rim.
+     To check any pile: layers = perArea * (pi * (0.8 * min(foot, 0.07) * s)^2 +
+     4 * span * 0.8 * min(foot, 0.07) * s), height = layers * thick * s * pack.
+   - Seating used the geometry's untilted bounding box. Both halves of that were
+     wrong: a tumbled piece is randomly rotated, so a floret (modelled upward from
+     its stem base) ended up half under the bowl, and a box corner hangs below a
+     tapered mesh, which floated the shrimp. createAssets now keeps, per geometry,
+     the vertices that stick out furthest in each of 26 directions; seat() rotates
+     those by the piece's final quaternion to find its true lowest point. The
+     rotation therefore has to be computed before the piece is seated.
+   - A piece sinks 15% into the food below it but never into the dish: the sink is
+     capped at base - floorAt(x, z), so nothing can clip through a bowl or plate.
+   - The bowl itself was the other half of the chow mein problem: BOWL_PROFILE was a
+     steep cone 0.56 deep whose floor was already halfway up the wall at the edge of
+     the food region, so a bed of noodles read as a disc hovering near the rim. It
+     is now a wider basin 0.42 deep ([[0, 0.095], [0.42, 0.11], [0.68, 0.19],
+     [0.86, 0.34], [0.95, 0.52]]). The lathe tail, the rim height (r * 0.545) and
+     BOWL_HEAP (0.72) all follow that profile and must be changed with it.
+     Single Item regions pulled in to R * 0.74 to keep food off the steep wall.
+
+6. DENSITY
+   - Entree piece counts x1.45 across the board; mushroom chicken a further x1.35
+     because it was still the sparsest wedge.
+   - Rice beds were a see-through single layer: perArea 1100/1150/1200 ->
+     2000 (fried) / 2400 (brown, white).
+   - Grilled teriyaki chicken had no char: more segments plus grill marks and a
+     browned top face.
+   - Piles are still capped (PLATE_PILE, BOWL_HEAP), so more pieces fill in rather
+     than growing taller.
+
+7. TIPS
+   - Dev servers: Vite on http://localhost:5173 plus the Javalin backend and the
+     Firebase auth emulator.
+   - The embedded Cursor browser throttles unfocused tabs to about 0.5 fps, which
+     makes screenshots stale. Run CDP "Page.bringToFront" before taking each
+     screenshot.
+   - Checks: cd src/frontend && npx tsc -b && npx oxlint src && npm run build
+     (all pass; oxlint reports 9 warnings, all pre-existing and in other files).
+   - To look at a dish without logging in, drop a preview-lab.html + preview-lab.tsx
+     pair in src/frontend that imports ./src/index.css (the host div needs Tailwind's
+     absolute inset-0 or the canvas gets no size) and renders MealPreview with one
+     meal read from the query string.

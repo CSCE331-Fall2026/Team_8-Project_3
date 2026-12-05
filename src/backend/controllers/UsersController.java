@@ -24,6 +24,7 @@ public class UsersController {
     public void registerRoutes(JavalinConfig config) {
         config.routes.post("/users", this::createUser, Access.TOKEN_ONLY);
         config.routes.get("/users/me", this::getCurrentUser, Access.TOKEN_ONLY);
+        config.routes.get("/users/lookup", this::lookupUser, UserRole.CASHIER, UserRole.MANAGER);
         config.routes.get("/users/{userID}", this::getUserByID, UserRole.values());
         config.routes.put("/users/{userID}", this::updateUser, UserRole.values());
         config.routes.delete("/users/{userID}", this::deleteUser, UserRole.values());
@@ -61,6 +62,20 @@ public class UsersController {
             return;
         }
         ctx.json(user);
+    }
+
+    // GET /users/lookup?q=email|phone|id
+    public void lookupUser(Context ctx) throws SQLException {
+        try {
+            User user = usersService.lookupCustomer(ctx.queryParam("q"));
+            if (user == null) {
+                ctx.status(404).result("Customer not found");
+                return;
+            }
+            ctx.json(user);
+        } catch (IllegalArgumentException e) {
+            ctx.status(400).result(e.getMessage());
+        }
     }
 
     // GET /users/{userID}

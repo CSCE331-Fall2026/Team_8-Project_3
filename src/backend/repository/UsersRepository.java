@@ -60,6 +60,27 @@ public class UsersRepository {
         }
     }
 
+    public User getCustomerByEmail(String email) throws SQLException {
+        try (Connection conn = pool.getConnection()) {
+            PreparedStatement stmt = conn.prepareStatement(
+                    "SELECT " + COLUMNS + " FROM users WHERE active = TRUE AND user_role = 'customer' "
+                            + "AND lower(email) = lower(?)");
+            stmt.setString(1, email);
+            List<User> users = query(stmt);
+            return users.isEmpty() ? null : users.get(0);
+        }
+    }
+
+    public List<User> getCustomersByPhoneDigits(String digits) throws SQLException {
+        try (Connection conn = pool.getConnection()) {
+            PreparedStatement stmt = conn.prepareStatement(
+                    "SELECT " + COLUMNS + " FROM users WHERE active = TRUE AND user_role = 'customer' "
+                            + "AND regexp_replace(COALESCE(phone_number, ''), '[^0-9]', '', 'g') = ?");
+            stmt.setString(1, digits);
+            return query(stmt);
+        }
+    }
+
     public User updateUser(int id, UserRole userRole, CreateUserRequest request) throws SQLException {
         try (Connection conn = pool.getConnection()) {
             PreparedStatement stmt = conn.prepareStatement(

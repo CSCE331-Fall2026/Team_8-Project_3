@@ -42,6 +42,37 @@ public class UsersService {
         return usersRepository.getUserByFirebaseId(firebaseId);
     }
 
+    // Cashier lookup: email, phone, or customer id. Staff accounts are not returned.
+    public User lookupCustomer(String query) throws SQLException {
+        if (query == null || query.isBlank()) {
+            throw new IllegalArgumentException("Enter an email, phone number, or customer id");
+        }
+        String q = query.trim();
+        if (q.contains("@")) {
+            return usersRepository.getCustomerByEmail(q);
+        }
+
+        String digits = q.replaceAll("\\D", "");
+        if (!digits.isEmpty() && digits.length() <= 9 && digits.equals(q)) {
+            try {
+                User user = usersRepository.getUserById(Integer.parseInt(digits));
+                if (user != null && user.userRole() == UserRole.CUSTOMER) {
+                    return user;
+                }
+            } catch (NumberFormatException ignored) {
+                // Not a customer id; try the phone number below.
+            }
+        }
+        if (digits.isEmpty()) {
+            return null;
+        }
+        List<User> matches = usersRepository.getCustomersByPhoneDigits(digits);
+        if (matches.size() > 1) {
+            throw new IllegalArgumentException("Multiple customers share that phone number");
+        }
+        return matches.isEmpty() ? null : matches.get(0);
+    }
+
     public User updateUser(int id, CreateUserRequest request) throws SQLException {
         UserRole userRole = validateUserRequest(request);
         return usersRepository.updateUser(id, userRole, request);
