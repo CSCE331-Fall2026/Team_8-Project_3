@@ -61,3 +61,10 @@
 - **Output:**
   - Recommended a new `/reports` endpoint group, manager-only, where the backend calculates each report in SQL and query parameters filter it (date range, storage type).
   - Read the Project 2 report controllers and ported their queries into a `ReportsRepository`, `ReportsService` and `ReportsController`.
+
+
+## Session log 12/4
+- **Prompts:** 
+    - Edit the cashier and customer order screens to match the database schema logically: a la carte allows adding only one of app entree or side, drink is only drink. Also make sure to handle adding more than one item of each entree to combos that support it.
+- **Output:**
+    - page updated with corrections.
