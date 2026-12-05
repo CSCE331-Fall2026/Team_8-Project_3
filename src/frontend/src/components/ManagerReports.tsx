@@ -1,4 +1,6 @@
 import { BarChart3, PackageSearch, RefreshCw, ShoppingCart } from "lucide-react";
+import { useState } from "react";
+import { apiFetch } from "../lib/api";
 import { Button } from "./ui/button";
 import {
   Card,
@@ -44,13 +46,6 @@ export interface HourlySalesRow {
   salesTotal: number;
 }
 
-interface ManagerReportsProps {
-  salesRows?: SalesReportRow[];
-  productUsageRows?: ProductUsageRow[];
-  restockRows?: RestockReportRow[];
-  hourlySalesRows?: HourlySalesRow[];
-}
-
 const storageTypes: Array<StorageType | "all"> = [
   "all",
   "pantry",
@@ -66,8 +61,12 @@ function formatStorageType(storageType: string) {
 
 function StorageFilter({
   id,
+  value,
+  onChange,
 }: {
   id: string;
+  value: StorageType | "all";
+  onChange: (value: StorageType | "all") => void;
 }) {
   return (
     <label className="grid gap-1 text-xs text-muted-foreground" htmlFor={id}>
@@ -75,7 +74,8 @@ function StorageFilter({
       <select
         id={id}
         className="h-9 rounded-lg border bg-background px-3 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
-        defaultValue="all"
+        value={value}
+        onChange={(event) => onChange(event.target.value as StorageType | "all")}
       >
         {storageTypes.map((storageType) => (
           <option key={storageType} value={storageType}>
@@ -91,8 +91,16 @@ function StorageFilter({
 
 function DateRangeFields({
   prefix,
+  startDate,
+  endDate,
+  onStartDateChange,
+  onEndDateChange,
 }: {
   prefix: string;
+  startDate: string;
+  endDate: string;
+  onStartDateChange: (value: string) => void;
+  onEndDateChange: (value: string) => void;
 }) {
   return (
     <>
@@ -102,7 +110,8 @@ function DateRangeFields({
           id={`${prefix}-start`}
           type="date"
           className="h-9 rounded-lg border bg-background px-3 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
-          defaultValue={today()}
+          value={startDate}
+          onChange={(event) => onStartDateChange(event.target.value)}
         />
       </label>
       <label className="grid gap-1 text-xs text-muted-foreground" htmlFor={`${prefix}-end`}>
@@ -111,7 +120,8 @@ function DateRangeFields({
           id={`${prefix}-end`}
           type="date"
           className="h-9 rounded-lg border bg-background px-3 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
-          defaultValue={today()}
+          value={endDate}
+          onChange={(event) => onEndDateChange(event.target.value)}
         />
       </label>
     </>
@@ -135,8 +145,20 @@ function EmptyReport({
 
 function SalesReport({
   rows,
+  startDate,
+  endDate,
+  loading,
+  onStartDateChange,
+  onEndDateChange,
+  onGenerate,
 }: {
   rows: SalesReportRow[];
+  startDate: string;
+  endDate: string;
+  loading: boolean;
+  onStartDateChange: (value: string) => void;
+  onEndDateChange: (value: string) => void;
+  onGenerate: () => void;
 }) {
   return (
     <Card>
@@ -149,9 +171,15 @@ function SalesReport({
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <DateRangeFields prefix="sales-report" />
-          <Button disabled title="Connect a report data source to enable this action">
-            Generate
+          <DateRangeFields
+            prefix="sales-report"
+            startDate={startDate}
+            endDate={endDate}
+            onStartDateChange={onStartDateChange}
+            onEndDateChange={onEndDateChange}
+          />
+          <Button onClick={onGenerate} disabled={loading || !startDate || !endDate}>
+            {loading ? "Generating..." : "Generate"}
           </Button>
         </div>
         {rows.length === 0 ? (
@@ -187,8 +215,24 @@ function SalesReport({
 
 function ProductUsage({
   rows,
+  startDate,
+  endDate,
+  storageType,
+  loading,
+  onStartDateChange,
+  onEndDateChange,
+  onStorageTypeChange,
+  onGenerate,
 }: {
   rows: ProductUsageRow[];
+  startDate: string;
+  endDate: string;
+  storageType: StorageType | "all";
+  loading: boolean;
+  onStartDateChange: (value: string) => void;
+  onEndDateChange: (value: string) => void;
+  onStorageTypeChange: (value: StorageType | "all") => void;
+  onGenerate: () => void;
 }) {
   const maximumUsage = Math.max(...rows.map((row) => row.quantityUsed), 1);
 
@@ -205,10 +249,20 @@ function ProductUsage({
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr_auto] lg:items-end">
-          <DateRangeFields prefix="usage-report" />
-          <StorageFilter id="usage-storage" />
-          <Button disabled title="Connect a report data source to enable this action">
-            Generate
+          <DateRangeFields
+            prefix="usage-report"
+            startDate={startDate}
+            endDate={endDate}
+            onStartDateChange={onStartDateChange}
+            onEndDateChange={onEndDateChange}
+          />
+          <StorageFilter
+            id="usage-storage"
+            value={storageType}
+            onChange={onStorageTypeChange}
+          />
+          <Button onClick={onGenerate} disabled={loading || !startDate || !endDate}>
+            {loading ? "Generating..." : "Generate"}
           </Button>
         </div>
         {rows.length === 0 ? (
@@ -266,8 +320,16 @@ function ProductUsage({
 
 function RestockReport({
   rows,
+  storageType,
+  loading,
+  onStorageTypeChange,
+  onGenerate,
 }: {
   rows: RestockReportRow[];
+  storageType: StorageType | "all";
+  loading: boolean;
+  onStorageTypeChange: (value: StorageType | "all") => void;
+  onGenerate: () => void;
 }) {
   return (
     <Card>
@@ -282,9 +344,13 @@ function RestockReport({
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="flex flex-wrap items-end gap-3">
-          <StorageFilter id="restock-storage" />
-          <Button disabled title="Connect a report data source to enable this action">
-            Generate
+          <StorageFilter
+            id="restock-storage"
+            value={storageType}
+            onChange={onStorageTypeChange}
+          />
+          <Button onClick={onGenerate} disabled={loading}>
+            {loading ? "Generating..." : "Generate"}
           </Button>
         </div>
         {rows.length === 0 ? (
@@ -330,8 +396,12 @@ function RestockReport({
 
 function XReport({
   rows,
+  loading,
+  onGenerate,
 }: {
   rows: HourlySalesRow[];
+  loading: boolean;
+  onGenerate: () => void;
 }) {
   return (
     <Card>
@@ -349,10 +419,10 @@ function XReport({
           <span className="text-sm text-muted-foreground">Operating date: {today()}</span>
           <Button
             variant="secondary"
-            disabled
-            title="Connect a report data source to enable this action"
+            onClick={onGenerate}
+            disabled={loading}
           >
-            Run X-Report
+            {loading ? "Running..." : "Run X-Report"}
           </Button>
         </div>
         {rows.length === 0 ? (
@@ -386,12 +456,103 @@ function XReport({
   );
 }
 
-export function ManagerReports({
-  salesRows = [],
-  productUsageRows = [],
-  restockRows = [],
-  hourlySalesRows = [],
-}: ManagerReportsProps) {
+export function ManagerReports() {
+  const currentDate = today();
+  const [salesRows, setSalesRows] = useState<SalesReportRow[]>([]);
+  const [salesStart, setSalesStart] = useState(currentDate);
+  const [salesEnd, setSalesEnd] = useState(currentDate);
+  const [usageRows, setUsageRows] = useState<ProductUsageRow[]>([]);
+  const [usageStart, setUsageStart] = useState(currentDate);
+  const [usageEnd, setUsageEnd] = useState(currentDate);
+  const [usageStorage, setUsageStorage] = useState<StorageType | "all">("all");
+  const [restockRows, setRestockRows] = useState<RestockReportRow[]>([]);
+  const [restockStorage, setRestockStorage] = useState<StorageType | "all">("all");
+  const [hourlySalesRows, setHourlySalesRows] = useState<HourlySalesRow[]>([]);
+  const [loading, setLoading] = useState({
+    sales: false,
+    usage: false,
+    restock: false,
+    x: false,
+  });
+  const [reportError, setReportError] = useState<string | null>(null);
+
+  const requestReport = async <T,>(
+    key: keyof typeof loading,
+    path: string,
+  ): Promise<T> => {
+    setLoading((current) => ({ ...current, [key]: true }));
+    setReportError(null);
+    try {
+      const response = await apiFetch(path, {}, { role: "manager" });
+      if (!response.ok) {
+        const message = await response.text();
+        throw new Error(message || `${response.status} ${response.statusText}`);
+      }
+      return await response.json() as T;
+    } finally {
+      setLoading((current) => ({ ...current, [key]: false }));
+    }
+  };
+
+  const generateSales = async () => {
+    try {
+      const params = new URLSearchParams({ start: salesStart, end: salesEnd });
+      const rows = await requestReport<Array<Omit<SalesReportRow, "salesTotal"> & {
+        premiumRevenue: number;
+      }>>(
+        "sales",
+        `/reports/sales?${params}`,
+      );
+      setSalesRows(rows.map((row) => ({
+        itemName: row.itemName,
+        quantitySold: row.quantitySold,
+        salesTotal: row.premiumRevenue,
+      })));
+    } catch (error) {
+      console.error("Sales report request failed:", error);
+      setReportError(error instanceof Error ? error.message : "Failed to load sales report");
+    }
+  };
+
+  const generateUsage = async () => {
+    try {
+      const params = new URLSearchParams({
+        start: usageStart,
+        end: usageEnd,
+        storageType: usageStorage,
+      });
+      setUsageRows(await requestReport<ProductUsageRow[]>(
+        "usage",
+        `/reports/product-usage?${params}`,
+      ));
+    } catch (error) {
+      console.error("Product usage report request failed:", error);
+      setReportError(error instanceof Error ? error.message : "Failed to load product usage report");
+    }
+  };
+
+  const generateRestock = async () => {
+    try {
+      const params = new URLSearchParams({ storageType: restockStorage });
+      setRestockRows(await requestReport<RestockReportRow[]>(
+        "restock",
+        `/reports/restock?${params}`,
+      ));
+    } catch (error) {
+      console.error("Restock report request failed:", error);
+      setReportError(error instanceof Error ? error.message : "Failed to load restock report");
+    }
+  };
+
+  const generateXReport = async () => {
+    try {
+      setHourlySalesRows(await requestReport<HourlySalesRow[]>("x", "/reports/x"));
+    } catch (error) {
+      console.error("X-report request failed:", error);
+      setReportError(error instanceof Error ? error.message : "Failed to load X-report");
+    }
+  };
+
   return (
     <section aria-labelledby="manager-reports-heading" className="mt-4 grid gap-4">
       <div>
@@ -399,15 +560,48 @@ export function ManagerReports({
           Reports
         </h2>
         <p className="text-sm text-muted-foreground">
-          Select report criteria and connect the display areas to report data.
+          Select report criteria, then generate the report.
         </p>
       </div>
+      {reportError && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          {reportError}
+        </div>
+      )}
       <div className="grid gap-4 xl:grid-cols-2">
-        <SalesReport rows={salesRows} />
-        <XReport rows={hourlySalesRows} />
+        <SalesReport
+          rows={salesRows}
+          startDate={salesStart}
+          endDate={salesEnd}
+          loading={loading.sales}
+          onStartDateChange={setSalesStart}
+          onEndDateChange={setSalesEnd}
+          onGenerate={generateSales}
+        />
+        <XReport
+          rows={hourlySalesRows}
+          loading={loading.x}
+          onGenerate={generateXReport}
+        />
       </div>
-      <ProductUsage rows={productUsageRows} />
-      <RestockReport rows={restockRows} />
+      <ProductUsage
+        rows={usageRows}
+        startDate={usageStart}
+        endDate={usageEnd}
+        storageType={usageStorage}
+        loading={loading.usage}
+        onStartDateChange={setUsageStart}
+        onEndDateChange={setUsageEnd}
+        onStorageTypeChange={setUsageStorage}
+        onGenerate={generateUsage}
+      />
+      <RestockReport
+        rows={restockRows}
+        storageType={restockStorage}
+        loading={loading.restock}
+        onStorageTypeChange={setRestockStorage}
+        onGenerate={generateRestock}
+      />
     </section>
   );
 }

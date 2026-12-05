@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import {
-  ManagerReports,
-  type HourlySalesRow,
-  type ProductUsageRow,
-  type RestockReportRow,
-  type SalesReportRow,
-} from "../components/ManagerReports";
+import { ManagerReports } from "../components/ManagerReports";
 import { CollapsibleCard } from "../components/CollapsibleCard";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
@@ -28,12 +22,6 @@ interface Order {
   paymentMethod: string;
   orderTotal: number;
 }
-
-// Connect report data here when the reporting API is ready.
-const salesReportRows: SalesReportRow[] = [];
-const productUsageRows: ProductUsageRow[] = [];
-const restockReportRows: RestockReportRow[] = [];
-const hourlySalesRows: HourlySalesRow[] = [];
 
 function Manager() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -252,12 +240,7 @@ function Manager() {
         </CollapsibleCard>
       </div>
 
-      <ManagerReports
-        salesRows={salesReportRows}
-        productUsageRows={productUsageRows}
-        restockRows={restockReportRows}
-        hourlySalesRows={hourlySalesRows}
-      />
+      <ManagerReports />
     </main>
   );
 }
