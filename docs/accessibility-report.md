@@ -20,17 +20,18 @@ This report documents the accessibility audit and code changes made to the Panda
   - Error and success messages across `Login.tsx`, `Profile.tsx`, `Kitchen.tsx`, `Manager.tsx`, and `OrderScreen.tsx`.
 
 ### Changes Implemented
-- **Updated color palette in `src/frontend/src/index.css`** (all verified mathematically):
+- **Updated warm high-contrast palette in `src/frontend/src/index.css`** (all verified mathematically, preserving the Panda Express red & warm cream/gold theme from `main`):
   | Pair | Foreground | Background | Verified Contrast | Requirement |
   | --- | --- | --- | --- | --- |
-  | Primary text | `#111827` | `#ffffff` | **17.74:1** | ≥ 4.5:1 (AA) |
-  | Muted text on white | `#4b5563` | `#ffffff` | **7.56:1** | ≥ 4.5:1 (AA) |
-  | Muted text on muted / preview | `#4b5563` | `#f3f4f6` / `#f5f5f5` | **6.87:1** / **6.93:1** | ≥ 4.5:1 (AA) |
+  | Primary text | `#1c1714` | `#ffffff` | **17.77:1** | ≥ 4.5:1 (AA) |
+  | Secondary button text | `#1c1714` | `#f2e4c2` | **14.09:1** | ≥ 4.5:1 (AA) |
+  | Muted text on white | `#4d453d` | `#ffffff` | **9.40:1** | ≥ 4.5:1 (AA) |
+  | Muted text on warm muted / preview | `#4d453d` | `#f5f0e6` / `#f5f5f5` | **8.28:1** / **8.62:1** | ≥ 4.5:1 (AA) |
   | Panda red button & label | `#b81d13` | `#ffffff` | **6.52:1** | ≥ 4.5:1 (AA) |
   | Panda red on preview surface | `#b81d13` | `#f5f5f5` | **5.98:1** | ≥ 4.5:1 (AA) |
   | Destructive text on white | `#b91c1c` | `#ffffff` | **6.47:1** | ≥ 4.5:1 (AA) |
   | Destructive text on 10% tint | `#b91c1c` | `#f8e8e8` | **5.45:1** | ≥ 4.5:1 (AA) |
-  | Input / control borders | `#6b7280` | `#ffffff` | **4.83:1** | ≥ 3.0:1 (1.4.11) |
+  | Input / control borders | `#6b635a` | `#ffffff` | **5.90:1** | ≥ 3.0:1 (1.4.11) |
   | Keyboard focus ring | `#1d4ed8` | `#ffffff` | **6.70:1** | ≥ 3.0:1 (1.4.11) |
   | Success messages | `#166534` / `#14532d` | `#ffffff` / `#f0fdf4` | **7.13:1** / **8.70:1** | ≥ 4.5:1 (AA) |
 - Replaced translucent `hover:bg-primary/80` in `button.tsx` with solid darkening (`color-mix(in srgb, var(--primary) 82%, black)`) and removed `text-primary-foreground/80` on `OrderScreen.tsx` premium pricing.
@@ -130,8 +131,10 @@ This report documents the accessibility audit and code changes made to the Panda
 - `src/frontend/src/components/RequireRole.tsx` — accessible `<main>` landmarks, `role="status"`/`role="alert"`, recovery links on 403 and missing-profile screens.
 - `src/frontend/src/App.tsx` — dynamic route-specific page titles and accessible 404 `<main>` page.
 - `src/frontend/src/pages/Login.tsx` — explicit `<label>`s, `autoComplete`, `aria-invalid`/`aria-describedby`, `role="alert"` error box, high-contrast buttons and focus rings.
-- `src/frontend/src/pages/OrderScreen.tsx` — `<main>` landmark, focus management on step changes, accessible progress bar, non-color selection badges, `<h2>`/`<h3>` headings, item-specific button labels, `aria-live` announcements, full keyboard shortcuts (`Alt+1..9`, `Alt+N`, `Alt+B`, `Alt+O`, `Alt+A`, `Alt+C`, `Esc`).
-- `src/frontend/src/pages/CashierOrderScreen.tsx` — `<main>` landmark and `h1` → `h2` → `h3` heading structure, replaced nested interactive `<Checkbox>`-inside-`<Button>` controls with valid `aria-pressed` toggle buttons (`MenuOptionButton`), added non-color `"Selected"` / `"Editing"` badges, item-specific cart button labels, live region announcements, error toast/alert feedback, and cashier keyboard shortcuts (`Alt+1..5`, `Alt+A`, `Alt+C`, `Alt+X`, `Esc`).
+- `src/frontend/src/components/CollapsibleCard.tsx` — WAI-ARIA disclosure pattern with semantic heading (`headingLevel` prop) wrapping the toggle `<button>` (fixing invalid heading-inside-button nesting), unique `useId()` IDs, `role="region"` + `aria-labelledby`, and high-contrast `:focus-visible` indicator.
+- `src/frontend/src/components/Navbar.tsx` — high-contrast text on Panda red (`text-white` instead of low-contrast `neutral-300`/`neutral-400`), bumped `0.65rem`/`text-xs` labels to `text-sm` (14px), permanent underlines and active background pill so navigation links never rely on color alone, and high-contrast white focus outlines.
+- `src/frontend/src/pages/OrderScreen.tsx` — `<main>` landmark, focus management on step changes, accessible progress bar, non-color selection badges, `<h2>`/`<h3>` headings, accessible multi-entree `CountChip` (with `aria-hidden` swatches, count-aware `aria-label`, high-contrast remove button, `Alt+1..9` add & `Alt+Shift+1..9` remove shortcuts), item-specific button labels, `aria-live` announcements, and full keyboard shortcuts (`Alt+1..9`, `Alt+N`, `Alt+B`, `Alt+O`, `Alt+A`, `Alt+C`, `Esc`).
+- `src/frontend/src/pages/CashierOrderScreen.tsx` — `<main>` landmark and `h1` → `h2` → `h3` heading structure, replaced nested interactive `<Checkbox>`-inside-`<Button>` controls with valid `aria-pressed` toggle buttons (`MenuOptionButton`) showing premium charges, added non-color `"Selected"` / `"Editing"` badges, item-specific cart button labels, live region announcements, error toast/alert feedback, and cashier keyboard shortcuts (`Alt+1..5`, `Alt+A`, `Alt+C`, `Alt+X`, `Esc`) aligned with dynamic `/combos` pricing and `Drink`/`Single Item` modes.
 - `src/frontend/src/components/MealPreview.tsx` — dynamic screen-reader description (`role="img"` + `aria-label`) of the 3D meal, keyboard (`←`/`→`/`Space`) and button controls to rotate and pause/resume auto-rotation.
 - `src/frontend/src/pages/Kitchen.tsx` — `<main>` landmark, semantic headings & list items, non-color `"Low stock"` / `"Restock needed"` badges, `role="alert"`/`role="status"`, larger text, `Alt+R` shortcut.
 - `src/frontend/src/pages/Manager.tsx` — `<main>` landmark, semantic headings & lists, explicit input labels and item-specific `Save` labels, `role="status"` save confirmations, `Alt+R` shortcut.

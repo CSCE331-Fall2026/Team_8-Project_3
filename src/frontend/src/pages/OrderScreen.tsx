@@ -24,15 +24,16 @@ const SIZES: { label: string; detail: string }[] = [
     { label: "Plate", detail: "1 side, 2 entrees" },
     { label: "Bigger Plate", detail: "1 side, 3 entrees" },
     { label: "Single Item", detail: "One entree, side or appetizer" },
-    { label: "Drink/App", detail: "Drinks and appetizers" },
+    { label: "Drink", detail: "Drinks only" },
 ];
 
+// Fallback prices, used only until /combos loads (server prices win)
 const PRICES: Record<string, number> = {
     Bowl: 8.99,
     Plate: 10.99,
     "Bigger Plate": 12.99,
     "Single Item": 4.99,
-    "Drink/App": 2.99,
+    Drink: 2.5,
 };
 
 const COMBO_IDS: Record<string, number> = {
@@ -40,14 +41,29 @@ const COMBO_IDS: Record<string, number> = {
     Plate: 2,
     "Bigger Plate": 3,
     "Single Item": 4,
-    Appetizer: 9,
     Drink: 5,
 };
+
+// Drink lines are split into one order line per drink and can't be paid with points
+const canUsePoints = (name: string) => name !== "Drink" && COMBO_IDS[name] != null;
 
 const CAPACITY: Record<string, number> = {
     Bowl: 1,
     Plate: 2,
     "Bigger Plate": 3,
+};
+
+// Pull a readable message out of a failed response (plain text or JSON)
+const errorMessage = async (res: Response, fallback: string) => {
+    const text = await res.text().catch(() => "");
+    try {
+        const body = JSON.parse(text);
+        const message = body?.message ?? body?.error ?? body?.detail;
+        if (typeof message === "string" && message) return message;
+    } catch {
+        // not JSON, use the text as-is
+    }
+    return text || fallback;
 };
 
 type Step = "size" | "side" | "entrees" | "items" | "review";
@@ -77,7 +93,6 @@ type MenuItem = {
 type CartItem = {
     id: string; // unique per line
     name: string;
-    price: number;
     quantity: number;
     items: string[];
     paidWithRewards: boolean;
@@ -96,6 +111,15 @@ const controlClass = "min-h-10 px-3 text-sm";
 
 const inputClass =
     "h-12 min-w-0 flex-1 rounded-lg border border-input bg-background px-4 text-base text-foreground placeholder:text-muted-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+// "Orange Chicken, Orange Chicken, Broccoli" -> "2× Orange Chicken, Broccoli"
+const summarize = (names: string[]) => {
+    const counts = new Map<string, number>();
+    for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+    return [...counts]
+        .map(([name, count]) => (count > 1 ? `${count}× ${name}` : name))
+        .join(", ");
+};
 
 function Chip({
     item,
@@ -154,6 +178,85 @@ function Chip({
     );
 }
 
+function CountChip({
+    item,
+    count,
+    canAdd,
+    shortcutNumber,
+    onAdd,
+    onRemove,
+}: {
+    item: MenuItem;
+    count: number;
+    canAdd: boolean;
+    shortcutNumber?: number;
+    onAdd: () => void;
+    onRemove: () => void;
+}) {
+    const selected = count > 0;
+    return (
+        <div
+            className={`flex min-h-14 w-full items-center rounded-xl border-2 transition-colors ${
+                selected
+                    ? "border-primary bg-primary font-semibold text-primary-foreground"
+                    : "border-input bg-muted/50 text-foreground hover:bg-muted"
+            } ${!selected && !canAdd ? "opacity-45" : ""}`}
+        >
+            <button
+                type="button"
+                disabled={!canAdd}
+                onClick={onAdd}
+                aria-label={
+                    selected
+                        ? `Add another ${item.menuItemName} (${count} currently selected)`
+                        : `Add ${item.menuItemName}`
+                }
+                className="flex min-h-14 min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-xl px-4 py-3 text-left text-base active:scale-[0.98] disabled:pointer-events-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+                <span
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 rounded-full ring-2 ring-foreground/25"
+                    style={{ backgroundColor: itemColor(item.menuItemName, item.menuItemType) }}
+                />
+                <span className="min-w-0 flex-1 leading-snug">
+                    {item.menuItemName}
+                    {item.premiumCharge > 0 && (
+                        <span
+                            className={`block text-sm font-normal ${selected ? "text-primary-foreground" : "text-muted-foreground"}`}
+                        >
+                            +${item.premiumCharge.toFixed(2)}
+                        </span>
+                    )}
+                </span>
+                {shortcutNumber !== undefined && !selected && (
+                    <kbd
+                        aria-hidden="true"
+                        className="hidden shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-mono text-sm text-muted-foreground sm:inline-block"
+                    >
+                        Alt+{shortcutNumber}
+                    </kbd>
+                )}
+                {selected && (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-sm font-semibold">
+                        <Check className="size-4" aria-hidden="true" />
+                        ×{count}
+                    </span>
+                )}
+            </button>
+            {selected && (
+                <button
+                    type="button"
+                    onClick={onRemove}
+                    aria-label={`Remove one ${item.menuItemName}`}
+                    className="mr-2 flex size-10 shrink-0 touch-manipulation items-center justify-center rounded-lg border border-primary-foreground/70 bg-black/20 text-primary-foreground hover:bg-black/35 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                    <Minus className="size-5" aria-hidden="true" />
+                </button>
+            )}
+        </div>
+    );
+}
+
 function ChipGroup({ label, children }: { label?: string; children: ReactNode }) {
     const headingId = label
         ? `chip-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`
@@ -185,10 +288,12 @@ function OrderScreen({ role }: { role: DevRole }) {
     // Where Back on the review step returns to when the order was opened mid-build
     const [returnStep, setReturnStep] = useState<Step | null>(null);
     const [rewardCosts, setRewardCosts] = useState<Record<number, number>>({});
+    const [comboPrices, setComboPrices] = useState<Record<number, number>>({});
     const [account, setAccount] = useState<RewardsAccount | null>(null);
     const [lookupQuery, setLookupQuery] = useState("");
     const [lookupError, setLookupError] = useState<string | null>(null);
     const [lookingUp, setLookingUp] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
     const [selected, setSelected] = useState<string[]>([]);
     const [menu, setMenu] = useState<MenuItem[]>([]);
     const [mode, setMode] = useState<string | null>(null);
@@ -202,8 +307,41 @@ function OrderScreen({ role }: { role: DevRole }) {
     const appetizers = activeMenu.filter((m) => m.menuItemType === "APPETIZER");
     const drinks = activeMenu.filter((m) => m.menuItemType === "DRINK");
     const findItem = (name: string) => menu.find((m) => m.menuItemName === name);
+
+    // Server price for a combo; falls back to the hardcoded price until /combos loads
+    // (or if the combo has no price, e.g. A la carte is 0 in the DB)
+    const comboPrice = (comboId: number, fallback: number) => {
+        const price = comboPrices[comboId];
+        return price != null && price > 0 ? price : fallback;
+    };
+
+    // Base price before premiums. Drinks are priced per drink (each is its own
+    // combo 5 line on the server).
+    const basePrice = (sizeName: string, itemNames: string[]) => {
+        if (sizeName === "Drink") {
+            return (
+                itemNames.length *
+                comboPrice(COMBO_IDS.Drink, PRICES.Drink)
+            );
+        }
+        return comboPrice(COMBO_IDS[sizeName], PRICES[sizeName]);
+    };
+
+    // Price shown on the size picker
+    const sizePrice = (label: string) =>
+        comboPrice(COMBO_IDS[label], PRICES[label]);
+
+    const premiumTotal = (itemNames: string[]) =>
+        itemNames.reduce((sum, name) => sum + (findItem(name)?.premiumCharge ?? 0), 0);
+
+    // Price of one unit of a cart line, premiums included
+    const unitPrice = (line: CartItem) =>
+        basePrice(line.name, line.items) + premiumTotal(line.items);
+
     const selectedSideCount = sides.filter((s) => selected.includes(s.menuItemName)).length;
-    const selectedEntreeCount = entrees.filter((e) => selected.includes(e.menuItemName)).length;
+    const entreeNames = new Set(entrees.map((e) => e.menuItemName));
+    const selectedEntreeCount = selected.filter((n) => entreeNames.has(n)).length;
+    const countOf = (name: string) => selected.filter((n) => n === name).length;
     const entreeLimit = mode === null ? 0 : (CAPACITY[mode] ?? 0);
 
     useEffect(() => {
@@ -224,10 +362,15 @@ function OrderScreen({ role }: { role: DevRole }) {
                     throw new Error(`HTTP error: ${response.status}`);
                 return response.json();
             })
-            .then((data: { comboId: number; rewardsCost: number }[]) => {
+            .then((data: { comboId: number; rewardsCost: number; price: number }[]) => {
                 const costs: Record<number, number> = {};
-                for (const combo of data) costs[combo.comboId] = combo.rewardsCost ?? 0;
+                const prices: Record<number, number> = {};
+                for (const combo of data) {
+                    costs[combo.comboId] = combo.rewardsCost ?? 0;
+                    if (combo.price != null) prices[combo.comboId] = Number(combo.price);
+                }
                 setRewardCosts(costs);
+                setComboPrices(prices);
             })
             .catch((error) => console.error("Failed to fetch combos:", error));
     }, []);
@@ -300,10 +443,16 @@ function OrderScreen({ role }: { role: DevRole }) {
             return [...prev.filter((n) => !sideNames.includes(n)), name];
         });
 
-    const toggleEntree = (name: string) =>
+    const addEntree = (name: string) =>
         setSelected((prev) => {
-            if (prev.includes(name)) return prev.filter((n) => n !== name);
-            return selectedEntreeCount >= entreeLimit ? prev : [...prev, name];
+            const count = prev.filter((n) => entreeNames.has(n)).length;
+            return count >= entreeLimit ? prev : [...prev, name];
+        });
+
+    const removeEntree = (name: string) =>
+        setSelected((prev) => {
+            const index = prev.lastIndexOf(name);
+            return index === -1 ? prev : prev.filter((_, i) => i !== index);
         });
 
     const toggleSingle = (name: string) =>
@@ -328,7 +477,7 @@ function OrderScreen({ role }: { role: DevRole }) {
         const base =
             comboId != null && comboId in rewardCosts
                 ? rewardCosts[comboId]
-                : Math.round(line.price * 90);
+                : Math.round(basePrice(line.name, line.items) * 90);
         const premium = line.items.reduce(
             (sum, name) => sum + (findItem(name)?.premiumRewardCost ?? 0),
             0,
@@ -343,7 +492,14 @@ function OrderScreen({ role }: { role: DevRole }) {
     );
     const cashTotal = cart.reduce(
         (sum, line) =>
-            line.paidWithRewards ? sum : sum + line.price * line.quantity,
+            line.paidWithRewards ? sum : sum + unitPrice(line) * line.quantity,
+        0,
+    );
+    const premiumCashTotal = cart.reduce(
+        (sum, line) =>
+            line.paidWithRewards
+                ? sum
+                : sum + premiumTotal(line.items) * line.quantity,
         0,
     );
     const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
@@ -375,7 +531,7 @@ function OrderScreen({ role }: { role: DevRole }) {
 
     const toggleRewards = (id: string) => {
         const line = cart.find((item) => item.id === id);
-        if (!line || COMBO_IDS[line.name] == null) return;
+        if (!line || !canUsePoints(line.name)) return;
         if (!line.paidWithRewards) {
             if (role === "cashier" && !account) {
                 toast.add({
@@ -446,15 +602,11 @@ function OrderScreen({ role }: { role: DevRole }) {
     const addToCart = () => {
         if (mode === null) return;
 
-        const unitCount =
-            mode === "Drink/App" ? Math.max(1, selected.length) : 1;
-        const price = PRICES[mode] * unitCount;
-
         if (editingId) {
             setCart((prev) =>
                 prev.map((line) =>
                     line.id === editingId
-                        ? { ...line, name: mode, price, items: selected }
+                        ? { ...line, name: mode, items: selected }
                         : line,
                 ),
             );
@@ -463,7 +615,6 @@ function OrderScreen({ role }: { role: DevRole }) {
             const item: CartItem = {
                 id: draftId,
                 name: mode,
-                price,
                 quantity: 1,
                 items: selected,
                 paidWithRewards: false,
@@ -476,10 +627,10 @@ function OrderScreen({ role }: { role: DevRole }) {
         setStep("review");
     };
 
-    // Drink/App lines bundle several items, but each drink or appetizer is its own combo
+    // Drink lines bundle several drinks, but each drink is its own combo
     const orderLines = (line: CartItem) => {
         const items = line.items.map((name) => findItem(name)!);
-        if (line.name !== "Drink/App") {
+        if (line.name !== "Drink") {
             return [
                 {
                     comboId: COMBO_IDS[line.name],
@@ -490,7 +641,7 @@ function OrderScreen({ role }: { role: DevRole }) {
             ];
         }
         return items.map((item) => ({
-            comboId: item.menuItemType === "DRINK" ? COMBO_IDS.Drink : COMBO_IDS.Appetizer,
+            comboId: COMBO_IDS.Drink,
             quantity: line.quantity,
             menuItemIds: [item.menuItemId],
             paidWithRewards: false,
@@ -498,7 +649,7 @@ function OrderScreen({ role }: { role: DevRole }) {
     };
 
     const handleCheckout = async () => {
-        if (cart.length === 0) return;
+        if (cart.length === 0 || submitting) return;
         if (pointsNeeded > 0 && role === "cashier" && !account) {
             toast.add({
                 title: "Look up a customer before using points",
@@ -510,6 +661,7 @@ function OrderScreen({ role }: { role: DevRole }) {
             toast.add({ title: "Not enough rewards points", type: "error" });
             return;
         }
+        setSubmitting(true);
         try {
             const res = await apiFetch(
                 "/orders",
@@ -528,7 +680,10 @@ function OrderScreen({ role }: { role: DevRole }) {
                 { role },
             );
 
-            if (!res.ok) throw new Error((await res.text()) || "Checkout failed");
+            if (!res.ok)
+                throw new Error(
+                    await errorMessage(res, `Checkout failed (${res.status})`),
+                );
             const placed = await res.json();
             if (account) {
                 setAccount({
@@ -553,6 +708,8 @@ function OrderScreen({ role }: { role: DevRole }) {
                 title: e instanceof Error ? e.message : "Checkout failed",
                 type: "error",
             });
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -613,10 +770,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                         { label: "Sides", items: sides },
                         { label: "Appetizers", items: appetizers },
                     ]
-                  : [
-                        { label: "Drinks", items: drinks },
-                        { label: "Appetizers", items: appetizers },
-                    ]
+                  : [{ label: "Drinks", items: drinks }]
               ).filter((group) => group.items.length > 0);
 
     // Order screen keyboard shortcuts (Alt+key modifiers per WCAG 2.1.4)
@@ -632,10 +786,13 @@ function OrderScreen({ role }: { role: DevRole }) {
             if (!event.altKey || event.ctrlKey || event.metaKey) return;
 
             const key = event.key.toLowerCase();
+            // Support digit keys even when Shift is held (via event.code Digit1..Digit9)
+            const digitMatch = /^Digit([1-9])$/.exec(event.code);
+            const digit = digitMatch ? Number(digitMatch[1]) : key >= "1" && key <= "9" ? Number(key) : null;
 
-            // Alt+1 .. Alt+9 selects or toggles options on the current step
-            if (key >= "1" && key <= "9") {
-                const index = Number(key) - 1;
+            // Alt+1 .. Alt+9 selects or adds options; Alt+Shift+1..9 decrements entrees
+            if (digit !== null) {
+                const index = digit - 1;
                 if (step === "size" && index < SIZES.length) {
                     event.preventDefault();
                     chooseSize(SIZES[index].label);
@@ -644,7 +801,14 @@ function OrderScreen({ role }: { role: DevRole }) {
                     toggleSide(sides[index].menuItemName);
                 } else if (step === "entrees" && index < entrees.length) {
                     event.preventDefault();
-                    toggleEntree(entrees[index].menuItemName);
+                    const entreeName = entrees[index].menuItemName;
+                    if (event.shiftKey) {
+                        removeEntree(entreeName);
+                        setAnnouncement(`Removed one ${entreeName}.`);
+                    } else {
+                        addEntree(entreeName);
+                        setAnnouncement(`Added ${entreeName}.`);
+                    }
                 } else if (step === "items") {
                     const flatItems = itemGroups.flatMap((g) => g.items);
                     if (index < flatItems.length) {
@@ -691,14 +855,17 @@ function OrderScreen({ role }: { role: DevRole }) {
         },
         entrees: {
             title: entreeLimit > 1 ? "Pick your entrees" : "Pick your entree",
-            subtitle: `${selectedEntreeCount} of ${entreeLimit} selected.`,
+            subtitle:
+                entreeLimit > 1
+                    ? `${selectedEntreeCount} of ${entreeLimit} selected. Tap an entree again to double up.`
+                    : `${selectedEntreeCount} of ${entreeLimit} selected.`,
         },
         items: {
-            title: mode === "Single Item" ? "Pick an item" : "Drinks & appetizers",
+            title: mode === "Single Item" ? "Pick an item" : "Pick your drinks",
             subtitle:
                 mode === "Single Item"
                     ? "Choose one entree, side or appetizer."
-                    : "Select everything you'd like to add.",
+                    : "Select the drinks you'd like.",
         },
         review: {
             title: "Review your order",
@@ -727,14 +894,19 @@ function OrderScreen({ role }: { role: DevRole }) {
                                     </h3>
                                     {item.items.length > 0 && (
                                         <p className="text-sm text-muted-foreground">
-                                            {item.items.join(", ")}
+                                            {summarize(item.items)}
+                                        </p>
+                                    )}
+                                    {!item.paidWithRewards && premiumTotal(item.items) > 0 && (
+                                        <p className="text-sm font-medium text-primary">
+                                            +${(premiumTotal(item.items) * item.quantity).toFixed(2)} premium
                                         </p>
                                     )}
                                 </div>
                                 <span className="shrink-0 text-base font-semibold">
                                     {item.paidWithRewards
                                         ? `${linePoints(item).toLocaleString()} pts`
-                                        : `$${(item.price * item.quantity).toFixed(2)}`}
+                                        : `$${(unitPrice(item) * item.quantity).toFixed(2)}`}
                                 </span>
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -764,7 +936,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                                         <Plus aria-hidden="true" />
                                     </Button>
                                 </div>
-                                {COMBO_IDS[item.name] != null && (
+                                {canUsePoints(item.name) && (
                                     <Button
                                         variant={item.paidWithRewards ? "default" : "outline"}
                                         className={controlClass}
@@ -870,6 +1042,12 @@ function OrderScreen({ role }: { role: DevRole }) {
                         <span>Total</span>
                         <span>${cashTotal.toFixed(2)}</span>
                     </div>
+                    {premiumCashTotal > 0 && (
+                        <div className="flex items-center justify-between text-sm text-muted-foreground">
+                            <span>Includes premium charges</span>
+                            <span>${premiumCashTotal.toFixed(2)}</span>
+                        </div>
+                    )}
                     {pointsNeeded > 0 && (
                         <div className="flex items-center justify-between text-sm text-muted-foreground">
                             <span>Rewards</span>
@@ -922,7 +1100,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                                             Alt+{index + 1}
                                         </kbd>
                                         <span className="text-base font-semibold text-foreground">
-                                            ${PRICES[label].toFixed(2)}
+                                            ${sizePrice(label).toFixed(2)}
                                         </span>
                                     </span>
                                 </button>
@@ -947,19 +1125,17 @@ function OrderScreen({ role }: { role: DevRole }) {
             case "entrees":
                 return (
                     <ChipGroup>
-                        {entrees.map((item, index) => {
-                            const isSelected = selected.includes(item.menuItemName);
-                            return (
-                                <Chip
-                                    key={item.menuItemId}
-                                    item={item}
-                                    selected={isSelected}
-                                    disabled={!isSelected && selectedEntreeCount >= entreeLimit}
-                                    shortcutNumber={index < 9 ? index + 1 : undefined}
-                                    onClick={() => toggleEntree(item.menuItemName)}
-                                />
-                            );
-                        })}
+                        {entrees.map((item, index) => (
+                            <CountChip
+                                key={item.menuItemId}
+                                item={item}
+                                count={countOf(item.menuItemName)}
+                                canAdd={selectedEntreeCount < entreeLimit}
+                                shortcutNumber={index < 9 ? index + 1 : undefined}
+                                onAdd={() => addEntree(item.menuItemName)}
+                                onRemove={() => removeEntree(item.menuItemName)}
+                            />
+                        ))}
                     </ChipGroup>
                 );
             case "items": {
@@ -1005,7 +1181,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                 ? `$${cashTotal.toFixed(2)}${pointsNeeded > 0 ? ` + ${pointsNeeded.toLocaleString()} pts` : ""}`
                 : null
             : selected.length > 0
-              ? selected.join(", ")
+              ? summarize(selected)
               : mode
                 ? "Add items to fill it up."
                 : null;
@@ -1119,10 +1295,10 @@ function OrderScreen({ role }: { role: DevRole }) {
                                 )}
                                 <Button
                                     className={`${actionClass} flex-1`}
-                                    disabled={cart.length === 0}
+                                    disabled={cart.length === 0 || submitting}
                                     onClick={handleCheckout}
                                 >
-                                    Check out
+                                    {submitting ? "Placing order..." : "Check out"}
                                 </Button>
                             </>
                         ) : (

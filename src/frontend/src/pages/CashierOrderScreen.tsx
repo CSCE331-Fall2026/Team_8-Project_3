@@ -1,6 +1,6 @@
 // The order screen as it was before the customer redesign (commit 7ca6dd75), kept for the
 // cashier. Customer.tsx uses the redesigned OrderScreen.tsx; this file is not that file's
-// ancestor any more, so changes to one do not reach the other.
+// ancestor any more, so a change to one does not reach the other.
 import { useState, useEffect, useRef } from "react";
 import { AlertCircle, ArrowLeft, Check, Minus, Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -20,15 +20,25 @@ const ADD_BUTTONS = [
     "Plate",
     "Bigger Plate",
     "Single Item",
-    "Drink/App",
+    "Drink",
 ];
 
+// Fallback prices, used only until /combos loads (server prices win)
 const PRICES: Record<string, number> = {
     Bowl: 8.99,
     Plate: 10.99,
     "Bigger Plate": 12.99,
     "Single Item": 4.99,
-    "Drink/App": 2.99,
+    Drink: 2.5,
+};
+
+// Combo IDs as they exist in the DB (checked against /combos on load)
+const COMBO_IDS: Record<string, number> = {
+    Bowl: 1,
+    Plate: 2,
+    "Bigger Plate": 3,
+    "Single Item": 4,
+    Drink: 5,
 };
 
 const CAPACITY: Record<string, number> = {
@@ -37,13 +47,17 @@ const CAPACITY: Record<string, number> = {
     "Bigger Plate": 3,
 };
 
-const COMBO_IDS: Record<string, number> = {
-    Bowl: 1,
-    Plate: 2,
-    "Bigger Plate": 3,
-    "Single Item": 4,
-    Appetizer: 9,
-    Drink: 5,
+// Pull a readable message out of a failed response (plain text or JSON)
+const errorMessage = async (res: Response, fallback: string) => {
+    const text = await res.text().catch(() => "");
+    try {
+        const body = JSON.parse(text);
+        const message = body?.message ?? body?.error ?? body?.detail;
+        if (typeof message === "string" && message) return message;
+    } catch {
+        // not JSON, use the text as-is
+    }
+    return text || fallback;
 };
 
 type MenuItem = {
@@ -57,7 +71,6 @@ type MenuItem = {
 type CartItem = {
     id: string; // unique per line
     name: string;
-    price: number;
     quantity: number;
     items: string[];
 };
@@ -98,7 +111,7 @@ function MenuOptionButton({
             </span>
             <span className="min-w-0 flex-1 truncate">{item.menuItemName}</span>
             {item.premiumCharge > 0 && (
-                <span className="shrink-0 text-sm text-muted-foreground">
+                <span className="ml-auto shrink-0 text-sm text-muted-foreground">
                     +${item.premiumCharge.toFixed(2)}
                 </span>
             )}
@@ -112,13 +125,11 @@ function MenuOptionButton({
 function CashierOrderScreen({ role }: { role: DevRole }) {
     const [cart, setCart] = useState<CartItem[]>([]);
     const [editingId, setEditingId] = useState<string | null>(null);
-    const total = cart.reduce(
-        (sum, line) => sum + line.price * line.quantity,
-        0,
-    );
+    const [submitting, setSubmitting] = useState(false);
     const [selected, setSelected] = useState<string[]>([]);
     const [menu, setMenu] = useState<MenuItem[]>([]);
     const [menuError, setMenuError] = useState<string | null>(null);
+    const [comboPrices, setComboPrices] = useState<Record<number, number>>({});
     const [announcement, setAnnouncement] = useState("");
     const menuHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -127,16 +138,62 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
     const appetizers = menu.filter((m) => m.menuItemType === "APPETIZER");
     const drink = menu.filter((m) => m.menuItemType === "DRINK");
     const [mode, setMode] = useState<string | null>(null);
+
+    const findItem = (name: string) => menu.find((m) => m.menuItemName === name);
+
+    // Server price for a combo; falls back to the hardcoded price until /combos loads
+    // (or if the combo has no price, e.g. A la carte is 0 in the DB)
+    const comboPrice = (comboId: number, fallback: number) => {
+        const price = comboPrices[comboId];
+        return price != null && price > 0 ? price : fallback;
+    };
+
+    // Base price before premiums. Drinks are priced per drink (each is its own
+    // combo 5 line on the server).
+    const basePrice = (sizeName: string, itemNames: string[]) => {
+        if (sizeName === "Drink") {
+            return (
+                itemNames.length *
+                comboPrice(COMBO_IDS.Drink, PRICES.Drink)
+            );
+        }
+        return comboPrice(COMBO_IDS[sizeName], PRICES[sizeName]);
+    };
+
+    const premiumTotal = (itemNames: string[]) =>
+        itemNames.reduce(
+            (sum, name) => sum + (findItem(name)?.premiumCharge ?? 0),
+            0,
+        );
+
+    // Price of one unit of a cart line, premiums included
+    const unitPrice = (line: CartItem) =>
+        basePrice(line.name, line.items) + premiumTotal(line.items);
+
+    const total = cart.reduce(
+        (sum, line) => sum + unitPrice(line) * line.quantity,
+        0,
+    );
+    const premiumCashTotal = cart.reduce(
+        (sum, line) => sum + premiumTotal(line.items) * line.quantity,
+        0,
+    );
+
     const selectedSideCount = sides.filter((s) =>
         selected.includes(s.menuItemName),
     ).length;
-    const sidesFull = selectedSideCount >= 1;
+    // Single Item replaces its one pick instead of filling up
+    const sidesFull = mode !== "Single Item" && selectedSideCount >= 1;
     const selectedEntreeCount = entrees.filter((e) =>
         selected.includes(e.menuItemName),
     ).length;
 
     const entreeLimit = mode === null ? 0 : (CAPACITY[mode] ?? Infinity);
     const entreesFull = selectedEntreeCount >= entreeLimit;
+    // Item types that can't be added to the current product are hidden entirely
+    const showMainItems = mode !== null && mode !== "Drink";
+    const showAppetizers = mode === "Single Item";
+    const showDrinks = mode === "Drink";
 
     useEffect(() => {
         apiFetch("/menu", {}, { auth: false })
@@ -155,12 +212,41 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
             });
     }, []);
 
+    useEffect(() => {
+        apiFetch("/combos", {}, { auth: false })
+            .then((response) => {
+                if (!response.ok)
+                    throw new Error(`HTTP error: ${response.status}`);
+                return response.json();
+            })
+            .then((data: { comboId: number; price: number }[]) => {
+                const prices: Record<number, number> = {};
+                for (const combo of data) {
+                    if (combo.price != null)
+                        prices[combo.comboId] = Number(combo.price);
+                }
+                setComboPrices(prices);
+
+                // Flag any hardcoded combo ID that the DB doesn't have
+                const missing = Object.entries(COMBO_IDS).filter(
+                    ([, id]) => !data.some((combo) => combo.comboId === id),
+                );
+                if (missing.length > 0) {
+                    console.error(
+                        "Combo IDs not found in /combos:",
+                        missing.map(([name, id]) => `${name} (${id})`).join(", "),
+                    );
+                }
+            })
+            .catch((error) => console.error("Failed to fetch combos:", error));
+    }, []);
+
+    // Single Item holds exactly one item; picking another replaces it
     const toggleEntree = (name: string) =>
-        setSelected((prev) =>
-            prev.includes(name)
-                ? prev.filter((n) => n !== name)
-                : [...prev, name],
-        );
+        setSelected((prev) => {
+            if (prev.includes(name)) return prev.filter((n) => n !== name);
+            return mode === "Single Item" ? [name] : [...prev, name];
+        });
 
     const handleClear = () => {
         setCart([]);
@@ -178,7 +264,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
     };
 
     const selectMode = (label: string) => {
-        if (editingId && label !== mode) {
+        if (label !== mode) {
             setEditingId(null);
             setSelected([]);
         }
@@ -227,15 +313,11 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
     const addToCart = async () => {
         if (mode === null) return;
 
-        const unitCount =
-            mode === "Drink/App" ? Math.max(1, selected.length) : 1;
-        const price = PRICES[mode] * unitCount;
-
         if (editingId) {
             setCart((prev) =>
                 prev.map((line) =>
                     line.id === editingId
-                        ? { ...line, name: mode, price, items: selected }
+                        ? { ...line, name: mode, items: selected }
                         : line,
                 ),
             );
@@ -245,7 +327,6 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
             const item: CartItem = {
                 id: crypto.randomUUID(),
                 name: mode,
-                price,
                 quantity: 1,
                 items: selected,
             };
@@ -256,8 +337,28 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
         setSelected([]);
     };
 
+    // Drink lines bundle several drinks, but each drink is its own combo
+    const orderLines = (line: CartItem) => {
+        const items = line.items.map((name) => findItem(name)!);
+        if (line.name !== "Drink") {
+            return [
+                {
+                    comboId: COMBO_IDS[line.name],
+                    quantity: line.quantity,
+                    menuItemIds: items.map((item) => item.menuItemId),
+                },
+            ];
+        }
+        return items.map((item) => ({
+            comboId: COMBO_IDS.Drink,
+            quantity: line.quantity,
+            menuItemIds: [item.menuItemId],
+        }));
+    };
+
     const handleCheckout = async () => {
-        if (cart.length === 0) return;
+        if (cart.length === 0 || submitting) return;
+        setSubmitting(true);
         try {
             const res = await apiFetch(
                 "/orders",
@@ -267,22 +368,16 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                         paymentMethod: "credit_card",
                         lines: cart
                             .filter((line) => line.quantity > 0)
-                            .map((line) => ({
-                                comboId: COMBO_IDS[line.name],
-                                quantity: line.quantity,
-                                menuItemIds: line.items.map(
-                                    (name) =>
-                                        menu.find(
-                                            (m) => m.menuItemName === name,
-                                        )!.menuItemId,
-                                ),
-                            })),
+                            .flatMap(orderLines),
                     }),
                 },
                 { role },
             );
 
-            if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+            if (!res.ok)
+                throw new Error(
+                    await errorMessage(res, `Checkout failed (${res.status})`),
+                );
             await res.json();
             toast.add({
                 title: "Order Placed!",
@@ -296,6 +391,8 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                 title: e instanceof Error ? e.message : "Checkout failed",
                 type: "error",
             });
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -324,7 +421,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
             if (key === "a" && mode !== null) {
                 event.preventDefault();
                 void addToCart();
-            } else if (key === "c" && mode === null && cart.length > 0) {
+            } else if (key === "c" && mode === null && cart.length > 0 && !submitting) {
                 event.preventDefault();
                 void handleCheckout();
             } else if (key === "x" && (cart.length > 0 || mode !== null)) {
@@ -338,12 +435,12 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
     });
 
     const entreeHeadingSuffix =
-        mode !== null && mode !== "Drink/App" && Number.isFinite(entreeLimit)
+        mode !== null && mode !== "Drink" && Number.isFinite(entreeLimit)
             ? ` (${selectedEntreeCount} of ${entreeLimit} selected)`
             : "";
 
     const sideHeadingSuffix =
-        mode !== null && mode !== "Drink/App"
+        mode !== null && mode !== "Drink" && mode !== "Single Item"
             ? ` (${selectedSideCount} of 1 selected)`
             : "";
 
@@ -399,8 +496,13 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                                                     {item.items.join(", ")}
                                                 </span>
                                             )}
+                                            {premiumTotal(item.items) > 0 && (
+                                                <span className="text-sm font-medium text-primary">
+                                                    +${premiumTotal(item.items).toFixed(2)} premium
+                                                </span>
+                                            )}
                                             <span className="text-sm font-medium text-muted-foreground">
-                                                ${item.price.toFixed(2)}
+                                                ${unitPrice(item).toFixed(2)}
                                             </span>
                                         </div>
                                         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
@@ -450,9 +552,17 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                     )}
                 </Card>
 
-                <div className="flex items-center justify-between text-lg font-bold text-foreground">
-                    <span>Total</span>
-                    <span>${total.toFixed(2)}</span>
+                <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-lg font-bold text-foreground">
+                        <span>Total</span>
+                        <span>${total.toFixed(2)}</span>
+                    </div>
+                    {premiumCashTotal > 0 && (
+                        <div className="flex items-center justify-between text-sm text-muted-foreground">
+                            <span>Includes premium charges</span>
+                            <span>${premiumCashTotal.toFixed(2)}</span>
+                        </div>
+                    )}
                 </div>
 
                 <div className="flex gap-2">
@@ -468,11 +578,13 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                     <Button
                         size="lg"
                         className="flex-1"
-                        disabled={mode === null && cart.length === 0}
+                        disabled={mode === null && (cart.length === 0 || submitting)}
                         onClick={mode === null ? handleCheckout : addToCart}
                     >
                         {mode === null
-                            ? "Check Out"
+                            ? submitting
+                                ? "Placing order..."
+                                : "Check Out"
                             : editingId
                               ? "Update"
                               : "Add"}
@@ -496,6 +608,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                     <div className="flex min-h-0 flex-1 flex-col gap-2">
                         {ADD_BUTTONS.map((label, index) => {
                             const isSelected = mode === label;
+                            const displayPrice = comboPrice(COMBO_IDS[label], PRICES[label]);
                             return (
                                 <Button
                                     key={label}
@@ -526,7 +639,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                                         >
                                             Alt+{index + 1}
                                         </kbd>
-                                        <span>${PRICES[label].toFixed(2)}</span>
+                                        <span>${displayPrice.toFixed(2)}</span>
                                     </span>
                                 </Button>
                             );
@@ -572,92 +685,95 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                         </div>
                     )}
 
-                    {mode === null && (
-                        <p className="text-sm text-muted-foreground">
-                            Select a meal size to enable menu items.
-                        </p>
-                    )}
-
                     <Card className="min-h-0 flex-1 overflow-y-auto">
-                        <CardHeader>
-                            <CardTitle as="h3">Entrees{entreeHeadingSuffix}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex flex-col gap-2">
-                            {entrees.map((item) => {
-                                const isSelected = selected.includes(item.menuItemName);
-                                return (
-                                    <MenuOptionButton
-                                        key={item.menuItemId}
-                                        item={item}
-                                        isSelected={isSelected}
-                                        disabled={
-                                            mode === null ||
-                                            mode === "Drink/App" ||
-                                            (entreesFull && !isSelected)
-                                        }
-                                        onClick={() => toggleEntree(item.menuItemName)}
-                                    />
-                                );
-                            })}
-                        </CardContent>
+                        {mode === null && (
+                            <CardContent>
+                                <p className="text-base text-muted-foreground">
+                                    Choose an item type to start.
+                                </p>
+                            </CardContent>
+                        )}
+                        {showMainItems && (
+                            <>
+                                <CardHeader>
+                                    <CardTitle as="h3">Entrees{entreeHeadingSuffix}</CardTitle>
+                                </CardHeader>
+                                <CardContent className="flex flex-col gap-2">
+                                    {entrees.map((item) => {
+                                        const isSelected = selected.includes(item.menuItemName);
+                                        return (
+                                            <MenuOptionButton
+                                                key={item.menuItemId}
+                                                item={item}
+                                                isSelected={isSelected}
+                                                disabled={entreesFull && !isSelected}
+                                                onClick={() => toggleEntree(item.menuItemName)}
+                                            />
+                                        );
+                                    })}
+                                </CardContent>
 
-                        <CardHeader>
-                            <CardTitle as="h3">Sides{sideHeadingSuffix}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex flex-col gap-2">
-                            {sides.map((item) => {
-                                const isSelected = selected.includes(item.menuItemName);
-                                return (
-                                    <MenuOptionButton
-                                        key={item.menuItemId}
-                                        item={item}
-                                        isSelected={isSelected}
-                                        disabled={
-                                            mode === null ||
-                                            mode === "Drink/App" ||
-                                            (sidesFull && !isSelected)
-                                        }
-                                        onClick={() => toggleEntree(item.menuItemName)}
-                                    />
-                                );
-                            })}
-                        </CardContent>
-
-                        <CardHeader>
-                            <CardTitle as="h3">Appetizers</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex flex-col gap-2">
-                            {appetizers.map((item) => {
-                                const isSelected = selected.includes(item.menuItemName);
-                                return (
-                                    <MenuOptionButton
-                                        key={item.menuItemId}
-                                        item={item}
-                                        isSelected={isSelected}
-                                        disabled={mode !== "Drink/App"}
-                                        onClick={() => toggleEntree(item.menuItemName)}
-                                    />
-                                );
-                            })}
-                        </CardContent>
-
-                        <CardHeader>
-                            <CardTitle as="h3">Drinks</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex flex-col gap-2">
-                            {drink.map((item) => {
-                                const isSelected = selected.includes(item.menuItemName);
-                                return (
-                                    <MenuOptionButton
-                                        key={item.menuItemId}
-                                        item={item}
-                                        isSelected={isSelected}
-                                        disabled={mode !== "Drink/App"}
-                                        onClick={() => toggleEntree(item.menuItemName)}
-                                    />
-                                );
-                            })}
-                        </CardContent>
+                                <CardHeader>
+                                    <CardTitle as="h3">Sides{sideHeadingSuffix}</CardTitle>
+                                </CardHeader>
+                                <CardContent className="flex flex-col gap-2">
+                                    {sides.map((item) => {
+                                        const isSelected = selected.includes(item.menuItemName);
+                                        return (
+                                            <MenuOptionButton
+                                                key={item.menuItemId}
+                                                item={item}
+                                                isSelected={isSelected}
+                                                disabled={sidesFull && !isSelected}
+                                                onClick={() => toggleEntree(item.menuItemName)}
+                                            />
+                                        );
+                                    })}
+                                </CardContent>
+                            </>
+                        )}
+                        {showAppetizers && (
+                            <>
+                                <CardHeader>
+                                    <CardTitle as="h3">Appetizers</CardTitle>
+                                </CardHeader>
+                                <CardContent className="flex flex-col gap-2">
+                                    {appetizers.map((item) => {
+                                        const isSelected = selected.includes(item.menuItemName);
+                                        return (
+                                            <MenuOptionButton
+                                                key={item.menuItemId}
+                                                item={item}
+                                                isSelected={isSelected}
+                                                disabled={false}
+                                                onClick={() => toggleEntree(item.menuItemName)}
+                                            />
+                                        );
+                                    })}
+                                </CardContent>
+                            </>
+                        )}
+                        {showDrinks && (
+                            <>
+                                <CardHeader>
+                                    <CardTitle as="h3">Drinks</CardTitle>
+                                </CardHeader>
+                                <CardContent className="flex flex-col gap-2">
+                                    {drink.map((item) => {
+                                        const isSelected = selected.includes(item.menuItemName);
+                                        return (
+                                            <MenuOptionButton
+                                                key={item.menuItemId}
+                                                item={item}
+                                                isSelected={isSelected}
+                                                disabled={false}
+                                                onClick={() => toggleEntree(item.menuItemName)}
+                                            />
+                                        );
+                                    })}
+                                </CardContent>
+                            </>
+                        )}
                     </Card>
                 </section>
             </div>

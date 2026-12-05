@@ -7,26 +7,17 @@ import {
   type RestockReportRow,
   type SalesReportRow,
 } from "../components/ManagerReports";
+import { CollapsibleCard } from "../components/CollapsibleCard";
 import { Button } from "../components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../components/ui/card";
+import { Card, CardContent } from "../components/ui/card";
 import { apiFetch } from "../lib/api";
 
-interface Ingredient {
-  ingredientId: number;
-  ingredientName: string;
-  quantityInStock: number;
-  storageType: string;
-  ingredientCost: number;
-  expiryDate: string;
-  minQtyOnHand: number;
-  measurementUnits: string;
-  shelfLifeDays: number;
+interface MenuItem {
+  menuItemId: number;
+  menuItemName: string;
+  premiumCharge: number;
+  isActive: boolean;
+  menuItemType: string;
 }
 
 interface Order {
@@ -45,7 +36,7 @@ const restockReportRows: RestockReportRow[] = [];
 const hourlySalesRows: HourlySalesRow[] = [];
 
 function Manager() {
-  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [prices, setPrices] = useState<Record<number, string>>({});
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderCount, setOrderCount] = useState(10);
@@ -53,20 +44,20 @@ function Manager() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const fetchIngredients = useCallback(async () => {
+  const fetchMenuItems = useCallback(async () => {
     try {
-      const res = await apiFetch("/ingredients", {}, { role: "manager" });
+      const res = await apiFetch("/menu", {}, { role: "manager" });
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      const data: Ingredient[] = await res.json();
-      setIngredients(data);
+      const data: MenuItem[] = await res.json();
+      setMenuItems(data);
       const initialPrices: Record<number, string> = {};
-      data.forEach((ingredient) => {
-        initialPrices[ingredient.ingredientId] = String(ingredient.ingredientCost);
+      data.forEach((menuItem) => {
+        initialPrices[menuItem.menuItemId] = String(menuItem.premiumCharge);
       });
       setPrices(initialPrices);
     } catch (e) {
       console.error("Request failed:", e);
-      setError("Failed to load ingredients");
+      setError("Failed to load menu items");
     }
   }, []);
 
@@ -83,18 +74,18 @@ function Manager() {
   }, [orderCount]);
 
   useEffect(() => {
-    void fetchIngredients();
+    void fetchMenuItems();
     void fetchOrders();
-  }, [fetchIngredients, fetchOrders]);
+  }, [fetchMenuItems, fetchOrders]);
 
   const refreshAll = useCallback(async () => {
     setIsRefreshing(true);
     setError(null);
     setStatusMessage(null);
-    await Promise.all([fetchIngredients(), fetchOrders()]);
+    await Promise.all([fetchMenuItems(), fetchOrders()]);
     setIsRefreshing(false);
     setStatusMessage("Dashboard data refreshed.");
-  }, [fetchIngredients, fetchOrders]);
+  }, [fetchMenuItems, fetchOrders]);
 
   // Alt + R refreshes manager dashboard data
   useEffect(() => {
@@ -108,35 +99,35 @@ function Manager() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [refreshAll]);
 
-  const handlePriceChange = (ingredientId: number, value: string) => {
-    setPrices((prev) => ({ ...prev, [ingredientId]: value }));
+  const handlePriceChange = (menuItemId: number, value: string) => {
+    setPrices((prev) => ({ ...prev, [menuItemId]: value }));
   };
 
-  const handleSavePrice = async (ingredient: Ingredient) => {
-    const newCost = Number(prices[ingredient.ingredientId]);
-    if (Number.isNaN(newCost) || newCost < 0) {
-      setError(`Invalid price for ${ingredient.ingredientName}`);
+  const handleSavePrice = async (menuItem: MenuItem) => {
+    const premiumCharge = Number(prices[menuItem.menuItemId]);
+    if (Number.isNaN(premiumCharge) || premiumCharge < 0) {
+      setError(`Invalid price for ${menuItem.menuItemName}`);
       return;
     }
     setError(null);
     setStatusMessage(null);
     try {
       const res = await apiFetch(
-        `/ingredients/${ingredient.ingredientId}`,
+        `/menu/${menuItem.menuItemId}`,
         {
           method: "PUT",
-          body: JSON.stringify({ ingredientCost: newCost }),
+          body: JSON.stringify({ premiumCharge }),
         },
         { role: "manager" },
       );
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      await fetchIngredients();
+      await fetchMenuItems();
       setStatusMessage(
-        `Saved price of $${newCost.toFixed(2)} for ${ingredient.ingredientName}.`,
+        `Saved premium charge of $${premiumCharge.toFixed(2)} for ${menuItem.menuItemName}.`,
       );
     } catch (e) {
       console.error("Request failed:", e);
-      setError(`Failed to update price for ${ingredient.ingredientName}`);
+      setError(`Failed to update price for ${menuItem.menuItemName}`);
     }
   };
 
@@ -198,66 +189,72 @@ function Manager() {
         <Card>
           <CardContent className="pt-0">
             <p className="text-sm font-medium text-muted-foreground">Priced items</p>
-            <p className="mt-1 text-2xl font-bold text-foreground">{ingredients.length}</p>
+            <p className="mt-1 text-2xl font-bold text-foreground">{menuItems.length}</p>
           </CardContent>
         </Card>
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle as="h2">Item Prices</CardTitle>
-            <CardDescription>Update ingredient costs</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <CollapsibleCard
+          title="Menu Item Prices"
+          description="Update menu item premium charges"
+          headingLevel="h2"
+          defaultOpen
+        >
+          {menuItems.length > 0 ? (
             <ul className="grid gap-2">
-              {ingredients.map((ingredient) => (
+              {menuItems.map((menuItem) => (
                 <li
-                  key={ingredient.ingredientId}
+                  key={menuItem.menuItemId}
                   className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3"
                 >
                   <label
-                    htmlFor={`price-${ingredient.ingredientId}`}
+                    htmlFor={`price-${menuItem.menuItemId}`}
                     className="min-w-0 flex-1 truncate text-base font-medium text-foreground"
                   >
-                    {ingredient.ingredientName}
+                    {menuItem.menuItemName}
                   </label>
                   <div className="flex items-center gap-1.5">
                     <span className="text-sm font-medium text-muted-foreground" aria-hidden="true">
                       $
                     </span>
                     <input
-                      id={`price-${ingredient.ingredientId}`}
+                      id={`price-${menuItem.menuItemId}`}
                       className="h-10 w-24 rounded-lg border border-input bg-background px-2.5 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       type="number"
                       min="0"
                       step="0.01"
-                      value={prices[ingredient.ingredientId] ?? ""}
+                      value={prices[menuItem.menuItemId] ?? ""}
                       onChange={(event) =>
-                        handlePriceChange(ingredient.ingredientId, event.target.value)
+                        handlePriceChange(menuItem.menuItemId, event.target.value)
                       }
-                      aria-label={`${ingredient.ingredientName} price in dollars`}
+                      aria-label={`${menuItem.menuItemName} premium charge in dollars`}
                     />
                   </div>
                   <Button
                     size="sm"
-                    aria-label={`Save price for ${ingredient.ingredientName}`}
-                    onClick={() => handleSavePrice(ingredient)}
+                    aria-label={`Save premium charge for ${menuItem.menuItemName}`}
+                    onClick={() => handleSavePrice(menuItem)}
                   >
                     Save
                   </Button>
                 </li>
               ))}
             </ul>
-          </CardContent>
-        </Card>
+          ) : (
+            <p className="py-8 text-center text-base text-muted-foreground">
+              No menu items to show.
+            </p>
+          )}
+        </CollapsibleCard>
 
-        <Card>
-          <CardHeader>
-            <CardTitle as="h2">Orders</CardTitle>
-            <CardDescription>Review the latest customer orders</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <CollapsibleCard
+          title="Orders"
+          description="Review the latest customer orders"
+          headingLevel="h2"
+          defaultOpen
+        >
+          <div>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <label htmlFor="order-count" className="text-sm font-medium text-foreground">
                 Number of recent orders
@@ -305,8 +302,8 @@ function Manager() {
                 No orders to show.
               </p>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </CollapsibleCard>
       </div>
 
       <ManagerReports

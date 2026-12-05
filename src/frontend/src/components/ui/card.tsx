@@ -43,7 +43,7 @@ function CardTitle({
     <Component
       data-slot="card-title"
       className={cn(
-        "font-heading text-lg leading-snug font-semibold group-data-[size=sm]/card:text-base",
+        "font-heading text-lg leading-snug font-bold tracking-tight group-data-[size=sm]/card:text-base",
         className
       )}
       {...props}

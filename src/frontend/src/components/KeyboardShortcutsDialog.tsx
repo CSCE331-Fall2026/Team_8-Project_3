@@ -25,7 +25,8 @@ function shortcutsForPath(pathname: string): ShortcutGroup[] {
       {
         heading: "Order Screen",
         items: [
-          { keys: ["Alt + 1", "…", "Alt + 9"], description: "Select or toggle option 1–9 on the current step" },
+          { keys: ["Alt + 1", "…", "Alt + 9"], description: "Select or add option 1–9 on the current step" },
+          { keys: ["Alt + Shift + 1", "…", "9"], description: "Remove one of entree 1–9 (on entrees step)" },
           { keys: ["Alt + N", "Alt + →"], description: "Continue to the next step or add item to order" },
           { keys: ["Alt + B", "Alt + ←"], description: "Go back to the previous step" },
           { keys: ["Alt + O"], description: "View current order summary" },
@@ -43,7 +44,7 @@ function shortcutsForPath(pathname: string): ShortcutGroup[] {
       {
         heading: "Cashier Register",
         items: [
-          { keys: ["Alt + 1", "…", "Alt + 5"], description: "Select meal size (Bowl, Plate, Bigger Plate, Single Item, Drink/App)" },
+          { keys: ["Alt + 1", "…", "Alt + 5"], description: "Select meal size (Bowl, Plate, Bigger Plate, Single Item, Drink)" },
           { keys: ["Alt + A"], description: "Add or update the selected meal in the cart" },
           { keys: ["Alt + C"], description: "Check out the current order" },
           { keys: ["Alt + X"], description: "Clear the current order" },
