@@ -2,17 +2,16 @@ package controllers;
 
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
-import models.Access;
-import models.MenuItem;
-import models.MenuItemType;
-import models.UserRole;
+import models.*;
 import services.MenuService;
 
 import java.sql.SQLException;
 import java.util.List;
 
+
 public class MenuController {
     private final MenuService menuService;
+    private static final String FOREIGN_KEY_VIOLATION = "23503";
 
     public MenuController(MenuService menuService) {
         this.menuService = menuService;
@@ -28,10 +27,19 @@ public class MenuController {
 
     // POST /menu
     public void createMenuItem(Context ctx) throws SQLException {
-        MenuItem menuItem = ctx.bodyAsClass(MenuItem.class);
-
-        MenuItem created = menuService.createMenuItem(menuItem);
-        ctx.status(201).json(created);
+        CreateMenuItemRequest request = ctx.bodyAsClass(CreateMenuItemRequest.class);
+        try {
+            MenuItem created = menuService.createMenuItem(request);
+            ctx.status(201).json(created);
+        } catch (IllegalArgumentException e) {
+            ctx.status(400).result(e.getMessage());
+        } catch (SQLException e) {
+            if (FOREIGN_KEY_VIOLATION.equals(e.getSQLState())) {
+                ctx.status(400).result("One or more ingredients do not exist");
+                return;
+            }
+            throw e;
+        }
     }
 
     // GET /menu/{menuItemID}

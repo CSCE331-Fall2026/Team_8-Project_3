@@ -1,8 +1,6 @@
 package repository;
 
-import models.Combo;
-import models.MenuItem;
-import models.MenuItemType;
+import models.*;
 
 import javax.sql.DataSource;
 import java.sql.*;
@@ -23,20 +21,38 @@ public class MenuRepository {
         this.pool = pool;
     }
 
-    public MenuItem insertMenuItem(MenuItem menuItem) throws SQLException {
+    public MenuItem insertMenuItem(CreateMenuItemRequest request, int premiumRewardCost) throws SQLException {
         try (Connection conn = pool.getConnection()) {
-            PreparedStatement stmt = conn.prepareStatement(
-                    "INSERT INTO menu_items (menu_item_name, premium_charge, active, menu_item_type, premium_reward_cost) "
-                            + "VALUES (?, COALESCE(?, 0), COALESCE(?, TRUE), ?::menu_item_type, "
-                            + "ROUND(COALESCE(?, 0) * 10)::int) "
-                            + "RETURNING " + COLUMNS);
-            stmt.setString(1, menuItem.menuItemName());
-            stmt.setObject(2, menuItem.premiumCharge(), Types.DOUBLE);
-            stmt.setObject(3, menuItem.isActive(), Types.BOOLEAN);
-            MenuItemType type = menuItem.menuItemType();
-            stmt.setString(4, type == null ? null : type.dbValue());
-            stmt.setObject(5, menuItem.premiumCharge(), Types.DOUBLE);
-            return query(stmt).get(0);
+            conn.setAutoCommit(false);
+            try {
+                MenuItem created;
+                try (PreparedStatement stmt = conn.prepareStatement(
+                        "INSERT INTO menu_items (menu_item_name, premium_charge, menu_item_type, premium_reward_cost) "
+                                + "VALUES (?, ?, ?::menu_item_type, ?) RETURNING " + COLUMNS)) {
+                    stmt.setString(1, request.menuItemName());
+                    stmt.setDouble(2, request.premiumCharge());
+                    stmt.setString(3, request.menuItemType().dbValue());
+                    stmt.setInt(4, premiumRewardCost);
+                    created = query(stmt).get(0);
+                }
+
+                try (PreparedStatement stmt = conn.prepareStatement(
+                        "INSERT INTO menu_item_details (menu_item_id, ingredient_id, ingredient_quantity) "
+                                + "VALUES (?, ?, ?)")) {
+                    for (RecipeIngredient ingredient : request.ingredients()) {
+                        stmt.setInt(1, created.menuItemId());
+                        stmt.setInt(2, ingredient.ingredientId());
+                        stmt.setDouble(3, ingredient.quantity());
+                        stmt.addBatch();
+                    }
+                    stmt.executeBatch();
+                }
+                conn.commit();
+                return created;
+            } catch (SQLException | RuntimeException e) {
+                conn.rollback();
+                throw e;
+            }
         }
     }
 
@@ -103,5 +119,14 @@ public class MenuRepository {
         }
         stmt.close();
         return menuItems;
+    }
+
+    public boolean menuItemNameExists(String name) throws SQLException {
+        try (Connection conn = pool.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(
+                     "SELECT 1 FROM menu_items WHERE LOWER(menu_item_name) = LOWER(?)")) {
+            stmt.setString(1, name);
+            return stmt.executeQuery().next();
+        }
     }
 }
