@@ -7,8 +7,19 @@ import { hashString } from "../lib/foodColors";
 import { createFoodGeometries } from "./meal-preview/foodGeometry";
 import { recipeFor, type MatKey, type Part } from "./meal-preview/recipes";
 
-export type PreviewItem = { name: string; type: string };
-export type PreviewMeal = { key: string; size: string | null; items: PreviewItem[] };
+export type PreviewItem = {
+    name: string;
+    type: string;
+    pouring?: boolean;
+    pourKey?: string;
+    filled?: boolean;
+};
+export type PreviewMeal = {
+    key: string;
+    size: string | null;
+    items: PreviewItem[];
+    pourDrinks?: boolean;
+};
 
 type Container = "bowl" | "plate" | "bigPlate" | "small" | "tray";
 
@@ -85,8 +96,17 @@ type Piece = {
 type PourEffect = {
     stream: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshPhysicalMaterial>;
     liquid: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshPhysicalMaterial>;
+    foam: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshPhysicalMaterial>;
+    bubbles: THREE.Mesh<THREE.SphereGeometry, THREE.MeshPhysicalMaterial>[];
+    lid: THREE.Group;
+    lidParts: THREE.Mesh[];
+    x: number;
+    z: number;
     baseY: number;
     reduced: boolean;
+    pouring: boolean;
+    filled: boolean;
+    startedAt: number;
 };
 
 type ItemNode = {
@@ -98,6 +118,7 @@ type ItemNode = {
     born: number;
     removeAt: number;
     pourEffect: PourEffect | null;
+    pourKey: string | null;
 };
 
 type MealNode = {
@@ -652,27 +673,107 @@ function createItem(item: PreviewItem, region: Region, container: Container, ass
             depthWrite: false,
         });
         const stream = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.018, 0.03, 0.48, 12),
+            new THREE.CylinderGeometry(0.018, 0.03, 0.66, 12),
             streamMaterial,
         );
-        stream.position.set(cup.x, cup.y + 0.79, cup.z);
+        stream.position.set(cup.x, cup.y + 0.88, cup.z);
         stream.visible = false;
         stream.castShadow = false;
         group.add(stream);
 
         const liquidMaterial = new THREE.MeshPhysicalMaterial({
-            color: "#85340f",
-            roughness: 0.2,
-            clearcoat: 0.65,
+            color: "#71320f",
+            roughness: 0.14,
+            clearcoat: 1,
+            clearcoatRoughness: 0.08,
         });
         const liquid = new THREE.Mesh(
             new THREE.CylinderGeometry(0.135, 0.135, 0.012, 32),
             liquidMaterial,
         );
-        liquid.position.set(cup.x, cup.y + 0.1, cup.z);
+        const pouring = item.pouring === true;
+        const filled = item.filled === true || (reduced && pouring);
+        liquid.position.set(cup.x, cup.y + (filled ? 0.46 : 0.1), cup.z);
         liquid.castShadow = false;
         group.add(liquid);
-        pourEffect = { stream, liquid, baseY: cup.y, reduced };
+
+        const foam = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.09, 0.09, 0.004, 32),
+            new THREE.MeshPhysicalMaterial({
+                color: "#d8b27b",
+                roughness: 0.32,
+                clearcoat: 0.5,
+                transparent: true,
+                opacity: 0.82,
+            }),
+        );
+        foam.position.set(cup.x, cup.y + (filled ? 0.469 : 0.109), cup.z);
+        foam.visible = filled;
+        group.add(foam);
+
+        const bubbles = [-0.045, 0, 0.05].map((x, index) => {
+            const bubble = new THREE.Mesh(
+                new THREE.SphereGeometry(0.012, 10, 8),
+                new THREE.MeshPhysicalMaterial({
+                    color: "#f0d7a8",
+                    roughness: 0.12,
+                    clearcoat: 1,
+                    transparent: true,
+                    opacity: 0.72,
+                }),
+            );
+            bubble.position.set(cup.x + x, cup.y + 0.14 + index * 0.06, cup.z + (index - 1) * 0.025);
+            bubble.visible = false;
+            group.add(bubble);
+            return bubble;
+        });
+
+        const lid = new THREE.Group();
+        const lidMaterial = new THREE.MeshPhysicalMaterial({
+            color: "#f5f4f0",
+            roughness: 0.22,
+            clearcoat: 0.8,
+        });
+        const lidDisk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.212, 0.205, 0.035, 32),
+            lidMaterial,
+        );
+        lidDisk.position.y = 0.565;
+        const lidDome = new THREE.Mesh(
+            new THREE.SphereGeometry(0.19, 28, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+            lidMaterial,
+        );
+        lidDome.scale.y = 0.18;
+        lidDome.position.y = 0.58;
+        const straw = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.014, 0.014, 0.36, 8, 12),
+            new THREE.MeshStandardMaterial({ color: "#da291c", roughness: 0.3 }),
+        );
+        straw.rotation.z = 0.12;
+        straw.position.set(0.04, 0.74, 0);
+        const lidParts = [lidDisk, lidDome, straw];
+        lidParts.forEach((part) => {
+            part.castShadow = true;
+            part.receiveShadow = true;
+            lid.add(part);
+        });
+        lid.position.set(cup.x, cup.y, cup.z);
+        group.add(lid);
+        pourEffect = {
+            stream,
+            liquid,
+            foam,
+            bubbles,
+            lid,
+            lidParts,
+            x: cup.x,
+            z: cup.z,
+            baseY: cup.y,
+            reduced,
+            pouring,
+            filled,
+            startedAt: now,
+        };
     }
     return {
         group,
@@ -683,6 +784,7 @@ function createItem(item: PreviewItem, region: Region, container: Container, ass
         born: now,
         removeAt: -1,
         pourEffect,
+        pourKey: item.pourKey ?? null,
     };
 }
 
@@ -691,13 +793,35 @@ function updateItem(node: ItemNode, dt: number, now: number) {
     node.group.position.lerp(node.offset, 1 - Math.exp(-dt * 8));
     const age = now - node.born;
     if (node.pourEffect) {
-        const { stream, liquid, baseY, reduced } = node.pourEffect;
-        const progress = reduced ? 1 : THREE.MathUtils.clamp((age - 0.3) / 1.1, 0, 1);
-        liquid.position.y = baseY + THREE.MathUtils.lerp(0.1, 0.46, progress);
-        stream.visible = !reduced && age >= 0.3 && age < 1.5;
+        const { stream, liquid, foam, bubbles, lid, x, z, baseY, reduced, pouring, filled, startedAt } = node.pourEffect;
+        const pourAge = now - startedAt;
+        const progress = pouring
+            ? reduced
+                ? 1
+                : THREE.MathUtils.clamp((pourAge - 0.25) / 1.05, 0, 1)
+            : filled
+              ? 1
+              : 0;
+        const surfaceY = baseY + THREE.MathUtils.lerp(0.1, 0.46, progress);
+        liquid.position.y = surfaceY;
+        foam.position.set(x, surfaceY + 0.009, z);
+        foam.visible = progress > 0.8;
+        stream.visible = pouring && !reduced && pourAge >= 0.25 && pourAge < 1.3;
         if (stream.visible) {
-            stream.material.opacity = 0.66 + Math.sin(age * 24) * 0.1;
+            stream.material.opacity = 0.66 + Math.sin(pourAge * 24) * 0.1;
         }
+        bubbles.forEach((bubble, index) => {
+            bubble.visible = pouring && !reduced && pourAge >= 0.25 && pourAge < 1.3;
+            const rise = (pourAge * 0.28 + index * 0.11) % 0.27;
+            bubble.position.set(x + (index - 1) * 0.045, baseY + 0.14 + rise, z + (index - 1) * 0.025);
+        });
+        const open = pouring && !reduced ? THREE.MathUtils.clamp(pourAge / 0.25, 0, 1) : 0;
+        const close = pouring && !reduced
+            ? THREE.MathUtils.clamp((pourAge - 1.3) / 0.35, 0, 1)
+            : 1;
+        const easedClose = close * close * (3 - 2 * close);
+        const lidOffset = open < 1 ? open * 0.45 : (1 - easedClose) * 0.45;
+        lid.position.y = baseY + lidOffset;
     }
     const dirty = new Set<THREE.InstancedMesh>();
     for (const piece of node.pieces) {
@@ -731,11 +855,15 @@ function updateItem(node: ItemNode, dt: number, now: number) {
 function disposeItem(node: ItemNode) {
     node.meshes.forEach((mesh) => mesh.dispose());
     if (node.pourEffect) {
-        node.pourEffect.stream.geometry.dispose();
-        node.pourEffect.stream.material.dispose();
-        node.pourEffect.liquid.geometry.dispose();
-        node.pourEffect.liquid.material.dispose();
+        const { stream, liquid, foam, bubbles, lidParts } = node.pourEffect;
+        [stream, liquid, foam, ...bubbles, ...lidParts].forEach(disposeMesh);
     }
+}
+
+function disposeMesh(mesh: THREE.Mesh) {
+    mesh.geometry.dispose();
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    materials.forEach((material) => material.dispose());
 }
 
 // Fades out a removed node; returns false once it is fully gone
@@ -937,6 +1065,21 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
             items.forEach((item, i) => {
                 const existing = node.items.get(item.name);
                 if (!existing) return addItem(node, item, regions[i], container, now);
+                const nextPourKey = item.pourKey ?? null;
+                if (item.type === "DRINK" && existing.pourEffect) {
+                    if (item.pouring && existing.pourKey !== nextPourKey) {
+                        existing.pourEffect.pouring = true;
+                        existing.pourEffect.filled = false;
+                        existing.pourEffect.startedAt = now;
+                    } else if (!item.pouring && !nextPourKey && existing.pourKey) {
+                        existing.pourEffect.pouring = false;
+                        existing.pourEffect.filled = false;
+                    } else if (item.filled) {
+                        existing.pourEffect.pouring = false;
+                        existing.pourEffect.filled = true;
+                    }
+                    existing.pourKey = nextPourKey;
+                }
                 const center = regionCenter(regions[i]);
                 existing.offset.set(center.x - existing.origin.x, 0, center.y - existing.origin.y);
             });
@@ -958,10 +1101,17 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
             next.forEach((meal, index) => {
                 const isDrink = meal.size === "Drink";
                 const container = meal.size && !isDrink ? (CONTAINERS[meal.size] ?? "plate") : null;
-                const items =
-                    isDrink && meal.items.length === 0
-                        ? [{ name: "Drink", type: "DRINK" }]
-                        : meal.items;
+                const items = isDrink
+                    ? meal.items.length === 0
+                        ? [{ name: "Drink cup 1", type: "DRINK", filled: false }]
+                        : meal.items.map((item, drinkIndex) => ({
+                              name: `Drink cup ${drinkIndex + 1}`,
+                              type: "DRINK",
+                              pouring: meal.pourDrinks === true,
+                              pourKey: item.name,
+                              filled: meal.pourDrinks !== true,
+                          }))
+                    : meal.items;
                 const target = new THREE.Vector3(
                     ((index % cols) - (cols - 1) / 2) * CELL,
                     0,

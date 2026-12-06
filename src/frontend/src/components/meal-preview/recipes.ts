@@ -209,7 +209,7 @@ function appetizer(name: string): Recipe {
 export function recipeFor(name: string, type: string): Recipe {
     const lower = name.toLowerCase();
     if (type === "DRINK") {
-        return { parts: [{ ...part("cup", "food", WHITE, 1, 0.2, 0, "upright"), center: true }] };
+        return { parts: [{ ...part("cupOpen", "food", WHITE, 1, 0.2, 0, "upright"), center: true }] };
     }
     if (type === "SIDE") return side(lower);
     if (type === "APPETIZER") return appetizer(lower);
