@@ -7,7 +7,9 @@ import { apiFetch } from "../lib/api";
 import i18n from "../lib/i18n";
 import { useMenuText } from "../lib/useMenuText";
 
-type SortOption = "name" | "expiry" | "storage";
+type StorageFilter = "all" | "freezer" | "pantry" | "refrigerator";
+
+const STORAGE_FILTERS: StorageFilter[] = ["all", "freezer", "pantry", "refrigerator"];
 
 interface Ingredient {
   ingredientId: number;
@@ -27,7 +29,7 @@ function Kitchen() {
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [sortBy, setSortBy] = useState<SortOption>("name");
+  const [storageFilter, setStorageFilter] = useState<StorageFilter>("all");
 
   const fetchIngredients = useCallback(async () => {
     setIsLoading(true);
@@ -62,25 +64,15 @@ function Kitchen() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [fetchIngredients]);
 
-  // Names and storage types sort by the text shown, so the order follows the selected language
-  const locale = i18n.resolvedLanguage;
-  const byName = (a: Ingredient, b: Ingredient) =>
-    ingredientName(a.ingredientName).localeCompare(ingredientName(b.ingredientName), locale);
-  const sortedIngredients = [...ingredients].sort((a, b) => {
-    if (sortBy === "expiry") {
-      // Expiry text has the same format for every row, so comparing it as text sorts by date; missing dates go last
-      if (!a.expiryDate || !b.expiryDate) {
-        return a.expiryDate ? -1 : b.expiryDate ? 1 : byName(a, b);
-      }
-      return a.expiryDate.localeCompare(b.expiryDate) || byName(a, b);
-    }
-    if (sortBy === "storage") {
-      return (
-        storageName(a.storageType).localeCompare(storageName(b.storageType), locale) || byName(a, b)
-      );
-    }
-    return byName(a, b);
-  });
+  // Always alphabetical by the name shown, so the order follows the selected language
+  const visibleIngredients = ingredients
+    .filter((ingredient) => storageFilter === "all" || ingredient.storageType === storageFilter)
+    .sort((a, b) =>
+      ingredientName(a.ingredientName).localeCompare(
+        ingredientName(b.ingredientName),
+        i18n.resolvedLanguage,
+      ),
+    );
 
   const lowStockCount = ingredients.filter(
     (ingredient) => ingredient.quantityInStock <= ingredient.minQtyOnHand,
@@ -149,23 +141,25 @@ function Kitchen() {
           <CardTitle as="h2">{t("kitchen.inventory")}</CardTitle>
           <CardAction>
             <label className="flex items-center gap-2 text-sm font-medium text-foreground">
-              {t("kitchen.sortBy")}
+              {t("reports.storageType")}
               <select
                 className="min-h-10 rounded-lg border border-input bg-background px-3 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                value={sortBy}
-                onChange={(event) => setSortBy(event.target.value as SortOption)}
+                value={storageFilter}
+                onChange={(event) => setStorageFilter(event.target.value as StorageFilter)}
               >
-                <option value="name">{t("kitchen.sortName")}</option>
-                <option value="expiry">{t("kitchen.sortExpiry")}</option>
-                <option value="storage">{t("kitchen.sortStorage")}</option>
+                {STORAGE_FILTERS.map((option) => (
+                  <option key={option} value={option}>
+                    {option === "all" ? t("reports.allStorageTypes") : storageName(option)}
+                  </option>
+                ))}
               </select>
             </label>
           </CardAction>
         </CardHeader>
         <CardContent>
-          {ingredients.length > 0 && (
+          {visibleIngredients.length > 0 && (
             <ul className="grid gap-2">
-              {sortedIngredients.map((ingredient) => {
+              {visibleIngredients.map((ingredient) => {
                 const isLowStock = ingredient.quantityInStock <= ingredient.minQtyOnHand;
 
                 return (
@@ -223,6 +217,11 @@ function Kitchen() {
           {!isLoading && ingredients.length === 0 && !error && (
             <p className="py-8 text-center text-base text-muted-foreground">
               {t("kitchen.noItems")}
+            </p>
+          )}
+          {ingredients.length > 0 && visibleIngredients.length === 0 && (
+            <p className="py-8 text-center text-base text-muted-foreground">
+              {t("kitchen.noItemsForStorage")}
             </p>
           )}
           {isLoading && ingredients.length === 0 && (

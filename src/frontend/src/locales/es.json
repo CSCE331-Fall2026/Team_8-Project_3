@@ -255,10 +255,7 @@
     "days_other": "{{count}} días",
     "noItems": "No se encontraron artículos en el inventario.",
     "loading": "Cargando inventario...",
-    "sortBy": "Ordenar por",
-    "sortName": "Nombre",
-    "sortExpiry": "Caducidad (más próxima primero)",
-    "sortStorage": "Tipo de almacenamiento"
+    "noItemsForStorage": "No hay ingredientes en este tipo de almacenamiento."
   },
   "storage": {
     "freezer": "Congelador",

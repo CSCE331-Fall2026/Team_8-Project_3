@@ -230,10 +230,7 @@
     "days_other": "{{count}} days",
     "noItems": "No inventory items found.",
     "loading": "Loading inventory...",
-    "sortBy": "Sort by",
-    "sortName": "Name",
-    "sortExpiry": "Expiry (soonest first)",
-    "sortStorage": "Storage type"
+    "noItemsForStorage": "No ingredients are stored in this storage type."
   },
   "storage": {
     "freezer": "Freezer",
