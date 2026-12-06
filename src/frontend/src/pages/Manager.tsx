@@ -29,12 +29,6 @@ interface Order {
   orderTotal: number;
 }
 
-// Connect report data here when the reporting API is ready.
-const salesReportRows: SalesReportRow[] = [];
-const productUsageRows: ProductUsageRow[] = [];
-const restockReportRows: RestockReportRow[] = [];
-const hourlySalesRows: HourlySalesRow[] = [];
-
 function Manager() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [prices, setPrices] = useState<Record<number, string>>({});
@@ -306,12 +300,7 @@ function Manager() {
         </CollapsibleCard>
       </div>
 
-      <ManagerReports
-        salesRows={salesReportRows}
-        productUsageRows={productUsageRows}
-        restockRows={restockReportRows}
-        hourlySalesRows={hourlySalesRows}
-      />
+      <ManagerReports />
     </main>
   );
 }
