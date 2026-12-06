@@ -77,7 +77,6 @@
     - page updated with corrections.
 
 ## Session log 12/03 – 12/06
-### 2. Translation feature (react-i18next)
 - **Prompts:**
   - Go over what translation needs to cover and the options for it
   - Go through setup step by step, then write the `t()` conversions into each page
