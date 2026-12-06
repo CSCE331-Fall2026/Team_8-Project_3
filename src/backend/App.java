@@ -7,6 +7,7 @@ import controllers.IngredientsController;
 import controllers.OrderController;
 import controllers.MenuController;
 import controllers.ReportsController;
+import controllers.TranslationController;
 import controllers.UsersController;
 import database.Database;
 import firebase.AccessControl;
@@ -16,12 +17,14 @@ import repository.IngredientRepository;
 import repository.MenuRepository;
 import repository.OrderRepository;
 import repository.ReportsRepository;
+import repository.TranslationRepository;
 import repository.UsersRepository;
 import services.CombosService;
 import services.IngredientService;
 import services.MenuService;
 import services.OrderService;
 import services.ReportsService;
+import services.TranslationService;
 import services.UsersService;
 
 
@@ -68,6 +71,10 @@ public class App {
         UsersService usersService = new UsersService(usersRepository);
         UsersController usersController = new UsersController(usersService);
 
+        TranslationRepository translationRepository = new TranslationRepository(pool);
+        TranslationService translationService = new TranslationService(translationRepository);
+        TranslationController translationController = new TranslationController(translationService);
+
         Javalin app = Javalin.create(config -> {
             AccessControl.register(config, usersService);
             combosController.registerRoutes(config);
@@ -76,6 +83,7 @@ public class App {
             ingredientsController.registerRoutes(config);
             reportsController.registerRoutes(config);
             usersController.registerRoutes(config);
+            translationController.registerRoutes(config);
             config.bundledPlugins.enableCors(cors -> {
                 cors.addRule(rule -> {
                     String[] configured = allowedOrigins();

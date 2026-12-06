@@ -1,6 +1,8 @@
 {
   "common": {
     "language": "Language",
+    "languageLoading": "Loading language…",
+    "languageFailed": "Couldn't load that language. Try again later.",
     "skipToContent": "Skip to main content"
   },
   "layout": {

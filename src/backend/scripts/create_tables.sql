@@ -102,3 +102,10 @@ CREATE TABLE menu_item_details (
     ingredient_id INT REFERENCES ingredients(ingredient_id),
     ingredient_quantity FLOAT
 );
+
+CREATE TABLE translations (
+    source_text TEXT NOT NULL,
+    target_lang VARCHAR(10) NOT NULL,
+    translated TEXT NOT NULL,
+    PRIMARY KEY (source_text, target_lang)
+    );

@@ -1,4 +1,5 @@
-# Copy to db.properties (gitignored) for local runs. On Render, set DB_URL, DB_USER and DB_PASSWORD instead.
+# Copy to db.properties (gitignored) for local runs. On Render, set DB_URL, DB_USER, DB_PASSWORD and GOOGLE_TRANSLATE_API_KEY instead.
 url=jdbc:postgresql://<host>:5432/<database>?sslmode=require
 user=<user_name>
 password=<password>
+translateApiKey=<google-translate-api-key>

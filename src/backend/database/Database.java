@@ -10,8 +10,6 @@ import java.nio.file.Path;
 import java.util.Properties;
 import javax.sql.DataSource;
 
-// Our old database function call
-// Call in App at beginning to establish connection
 public final class Database {
     // Environment variables take priority; db.properties (gitignored) is the local fallback
     private static final Path LOCAL_CONFIG = Path.of("db.properties");
@@ -29,7 +27,8 @@ public final class Database {
         return new HikariDataSource(config);
     }
 
-    private static String setting(String envName, String propertyName) {
+    // Also used for non-database settings, like the translation API key
+    public static String setting(String envName, String propertyName) {
         String value = System.getenv(envName);
         if (value == null || value.isBlank()) {
             value = local.getProperty(propertyName);
