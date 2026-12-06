@@ -5,7 +5,7 @@ import {
   RefreshCw,
   ShoppingCart,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { Button } from "./ui/button";
 import {
@@ -26,7 +26,7 @@ export interface ReportDateRange {
 export interface SalesReportRow {
   itemName: string;
   quantitySold: number;
-  salesTotal: number;
+  premiumRevenue: number;
 }
 
 export interface ProductUsageRow {
@@ -59,7 +59,16 @@ const storageTypes: Array<StorageType | "all"> = [
   "refrigerator",
 ];
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => {
+  const dateParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) => dateParts.find((datePart) => datePart.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
 
 const fieldClass =
   "h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -184,7 +193,9 @@ function SalesReport({
           <ShoppingCart className="size-5" aria-hidden="true" />
           Sales Report
         </CardTitle>
-        <CardDescription>Sales by item over a selected time window</CardDescription>
+        <CardDescription>
+          Menu-item quantities and premium-charge revenue over a selected time window
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -199,14 +210,18 @@ function SalesReport({
             {loading ? "Generating..." : "Generate"}
           </Button>
         </div>
-        {rows.length === 0 ? (
+        {loading ? (
+          <p role="status" className="py-8 text-center text-base text-muted-foreground">
+            Loading sales report...
+          </p>
+        ) : rows.length === 0 ? (
           <EmptyReport icon={<ShoppingCart className="size-6" aria-hidden="true" />}>
-            Item, quantity sold, and sales total data will appear here.
+            No matching paid sales were found for this date range.
           </EmptyReport>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <caption className="sr-only">Sales by menu item</caption>
+              <caption className="sr-only">Premium revenue by menu item</caption>
               <thead className="border-b border-border text-foreground">
                 <tr>
                   <th scope="col" className="py-2 pr-4 font-semibold">
@@ -216,7 +231,7 @@ function SalesReport({
                     Quantity
                   </th>
                   <th scope="col" className="py-2 text-right font-semibold">
-                    Sales
+                    Premium revenue
                   </th>
                 </tr>
               </thead>
@@ -225,7 +240,7 @@ function SalesReport({
                   <tr key={row.itemName} className="border-b border-border last:border-0">
                     <td className="py-2 pr-4">{row.itemName}</td>
                     <td className="py-2 pr-4 text-right">{row.quantitySold}</td>
-                    <td className="py-2 text-right">${row.salesTotal.toFixed(2)}</td>
+                    <td className="py-2 text-right">${row.premiumRevenue.toFixed(2)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -289,9 +304,13 @@ function ProductUsage({
             {loading ? "Generating..." : "Generate"}
           </Button>
         </div>
-        {rows.length === 0 ? (
+        {loading ? (
+          <p role="status" className="py-8 text-center text-base text-muted-foreground">
+            Loading product usage...
+          </p>
+        ) : rows.length === 0 ? (
           <EmptyReport icon={<BarChart3 className="size-6" aria-hidden="true" />}>
-            Usage bars and a pantry/freezer/refrigerator breakdown will appear here.
+            No ingredient usage was found for this date range and storage type.
           </EmptyReport>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -390,9 +409,13 @@ function RestockReport({
             {loading ? "Generating..." : "Generate"}
           </Button>
         </div>
-        {rows.length === 0 ? (
+        {loading ? (
+          <p role="status" className="py-8 text-center text-base text-muted-foreground">
+            Loading restock report...
+          </p>
+        ) : rows.length === 0 ? (
           <EmptyReport icon={<PackageSearch className="size-6" aria-hidden="true" />}>
-            Low-stock items, minimum thresholds, and shelf-life details will appear here.
+            No low-stock or soon-to-expire items were found for this storage type.
           </EmptyReport>
         ) : (
           <div className="overflow-x-auto">
@@ -481,9 +504,13 @@ function XReport({
             {loading ? "Running..." : "Run X-Report"}
           </Button>
         </div>
-        {rows.length === 0 ? (
+        {loading ? (
+          <p role="status" className="py-8 text-center text-base text-muted-foreground">
+            Loading X-report...
+          </p>
+        ) : rows.length === 0 ? (
           <EmptyReport icon={<BarChart3 className="size-6" aria-hidden="true" />}>
-            Hourly order counts and sales totals will appear here.
+            No paid orders were found for the current operating date.
           </EmptyReport>
         ) : (
           <div className="overflow-x-auto">
@@ -539,7 +566,7 @@ export function ManagerReports() {
   });
   const [reportError, setReportError] = useState<string | null>(null);
 
-  const requestReport = async <T,>(
+  const requestReport = useCallback(async <T,>(
     key: keyof typeof loading,
     path: string,
   ): Promise<T> => {
@@ -555,29 +582,22 @@ export function ManagerReports() {
     } finally {
       setLoading((current) => ({ ...current, [key]: false }));
     }
-  };
+  }, []);
 
-  const generateSales = async () => {
+  const generateSales = useCallback(async () => {
     try {
       const params = new URLSearchParams({ start: salesStart, end: salesEnd });
-      const rows = await requestReport<Array<Omit<SalesReportRow, "salesTotal"> & {
-        premiumRevenue: number;
-      }>>(
+      setSalesRows(await requestReport<SalesReportRow[]>(
         "sales",
         `/reports/sales?${params}`,
-      );
-      setSalesRows(rows.map((row) => ({
-        itemName: row.itemName,
-        quantitySold: row.quantitySold,
-        salesTotal: row.premiumRevenue,
-      })));
+      ));
     } catch (error) {
       console.error("Sales report request failed:", error);
       setReportError(error instanceof Error ? error.message : "Failed to load sales report");
     }
-  };
+  }, [requestReport, salesEnd, salesStart]);
 
-  const generateUsage = async () => {
+  const generateUsage = useCallback(async () => {
     try {
       const params = new URLSearchParams({
         start: usageStart,
@@ -592,9 +612,9 @@ export function ManagerReports() {
       console.error("Product usage report request failed:", error);
       setReportError(error instanceof Error ? error.message : "Failed to load product usage report");
     }
-  };
+  }, [requestReport, usageEnd, usageStart, usageStorage]);
 
-  const generateRestock = async () => {
+  const generateRestock = useCallback(async () => {
     try {
       const params = new URLSearchParams({ storageType: restockStorage });
       setRestockRows(await requestReport<RestockReportRow[]>(
@@ -605,33 +625,71 @@ export function ManagerReports() {
       console.error("Restock report request failed:", error);
       setReportError(error instanceof Error ? error.message : "Failed to load restock report");
     }
-  };
+  }, [requestReport, restockStorage]);
 
-  const generateXReport = async () => {
+  const generateXReport = useCallback(async () => {
     try {
       setHourlySalesRows(await requestReport<HourlySalesRow[]>("x", "/reports/x"));
     } catch (error) {
       console.error("X-report request failed:", error);
       setReportError(error instanceof Error ? error.message : "Failed to load X-report");
     }
-  };
+  }, [requestReport]);
+
+  const generateAllReports = useCallback(async () => {
+    await Promise.all([
+      generateSales(),
+      generateUsage(),
+      generateRestock(),
+      generateXReport(),
+    ]);
+  }, [generateRestock, generateSales, generateUsage, generateXReport]);
+
+  useEffect(() => {
+    void generateSales();
+  }, [generateSales]);
+
+  useEffect(() => {
+    void generateUsage();
+  }, [generateUsage]);
+
+  useEffect(() => {
+    void generateRestock();
+  }, [generateRestock]);
+
+  useEffect(() => {
+    void generateXReport();
+  }, [generateXReport]);
 
   return (
-    <section aria-labelledby="manager-reports-heading" className="mt-6 grid gap-4">
-      <div>
-        <h2 id="manager-reports-heading" className="text-xl font-bold text-foreground">
-          Reports
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Select report criteria, then generate the report.
-        </p>
+    <section aria-labelledby="manager-reports-heading" className="mb-6 grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="manager-reports-heading" className="text-xl font-bold text-foreground">
+            Reports
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Reports load automatically and refresh when their criteria change.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => void generateAllReports()}
+          disabled={Object.values(loading).some(Boolean)}
+        >
+          <RefreshCw
+            className={Object.values(loading).some(Boolean) ? "animate-spin" : ""}
+            aria-hidden="true"
+          />
+          Refresh reports
+        </Button>
       </div>
       {reportError && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {reportError}
         </div>
       )}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <SalesReport
           rows={salesRows}
           startDate={salesStart}
@@ -646,25 +704,25 @@ export function ManagerReports() {
           loading={loading.x}
           onGenerate={generateXReport}
         />
+        <ProductUsage
+          rows={usageRows}
+          startDate={usageStart}
+          endDate={usageEnd}
+          storageType={usageStorage}
+          loading={loading.usage}
+          onStartDateChange={setUsageStart}
+          onEndDateChange={setUsageEnd}
+          onStorageTypeChange={setUsageStorage}
+          onGenerate={generateUsage}
+        />
+        <RestockReport
+          rows={restockRows}
+          storageType={restockStorage}
+          loading={loading.restock}
+          onStorageTypeChange={setRestockStorage}
+          onGenerate={generateRestock}
+        />
       </div>
-      <ProductUsage
-        rows={usageRows}
-        startDate={usageStart}
-        endDate={usageEnd}
-        storageType={usageStorage}
-        loading={loading.usage}
-        onStartDateChange={setUsageStart}
-        onEndDateChange={setUsageEnd}
-        onStorageTypeChange={setUsageStorage}
-        onGenerate={generateUsage}
-      />
-      <RestockReport
-        rows={restockRows}
-        storageType={restockStorage}
-        loading={loading.restock}
-        onStorageTypeChange={setRestockStorage}
-        onGenerate={generateRestock}
-      />
     </section>
   );
 }

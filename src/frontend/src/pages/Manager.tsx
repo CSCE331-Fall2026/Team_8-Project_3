@@ -184,6 +184,8 @@ function Manager() {
         </Card>
       </section>
 
+      <ManagerReports />
+
       <div className="grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <CollapsibleCard
           title="Menu Item Prices"
@@ -239,7 +241,7 @@ function Manager() {
         </CollapsibleCard>
 
         <CollapsibleCard
-          title="Orders"
+          title="Order History"
           description="Review the latest customer orders"
           headingLevel="h2"
           defaultOpen
@@ -295,8 +297,6 @@ function Manager() {
           </div>
         </CollapsibleCard>
       </div>
-
-      <ManagerReports />
     </main>
   );
 }
