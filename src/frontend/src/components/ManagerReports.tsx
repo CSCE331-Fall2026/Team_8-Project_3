@@ -24,7 +24,7 @@ export interface ReportDateRange {
 }
 
 export interface SalesReportRow {
-  comboName: string;
+  categoryName: string;
   quantitySold: number;
 }
 
@@ -185,7 +185,21 @@ function SalesReport({
   onEndDateChange: (value: string) => void;
   onGenerate: () => void;
 }) {
-  const maximumQuantity = Math.max(1, ...rows.map((row) => row.quantitySold));
+  const categories = ["Bowl", "Plate", "Bigger Plate", "Single", "Soda"] as const;
+  const quantities = new Map(rows.map((row) => [row.categoryName, row.quantitySold]));
+  const chartData = categories.map((categoryName) => ({
+    categoryName,
+    quantitySold: quantities.get(categoryName) ?? 0,
+  }));
+  const maximumQuantity = Math.max(0, ...chartData.map((row) => row.quantitySold));
+  const axisMaximum = Math.max(4, Math.ceil(maximumQuantity / 4) * 4);
+  const chart = { width: 640, height: 320, left: 64, right: 20, top: 20, bottom: 64 };
+  const plotWidth = chart.width - chart.left - chart.right;
+  const plotHeight = chart.height - chart.top - chart.bottom;
+  const categoryWidth = plotWidth / chartData.length;
+  const barWidth = categoryWidth * 0.56;
+  const yFor = (value: number) =>
+    chart.top + plotHeight - (value / axisMaximum) * plotHeight;
 
   return (
     <Card>
@@ -195,7 +209,7 @@ function SalesReport({
           Sales Report
         </CardTitle>
         <CardDescription>
-          Combos sold by meal size over a selected time window
+          Items sold by category over a selected time window
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -215,45 +229,105 @@ function SalesReport({
           <p role="status" className="py-8 text-center text-base text-muted-foreground">
             Loading sales report...
           </p>
-        ) : rows.length === 0 ? (
-          <EmptyReport icon={<ShoppingCart className="size-6" aria-hidden="true" />}>
-            No matching paid sales were found for this date range.
-          </EmptyReport>
         ) : (
-          <div>
+          <div className="grid gap-2">
             <p className="mb-3 text-sm font-medium text-muted-foreground">
-              Number of combos sold
+              Number of items sold
             </p>
-            <ol className="grid gap-3" aria-label="Combos sold">
-              {rows.map((row) => (
-                <li
-                  key={row.comboName}
-                  className="grid grid-cols-[minmax(6rem,0.8fr)_minmax(4rem,2fr)_auto] items-center gap-3"
+            {maximumQuantity === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No matching paid sales were found for this date range.
+              </p>
+            )}
+            <div className="overflow-x-auto">
+              <svg
+                role="img"
+                aria-label="Bar chart of items sold in Bowl, Plate, Bigger Plate, Single, and Soda categories"
+                viewBox={`0 0 ${chart.width} ${chart.height}`}
+                className="h-auto min-w-[32rem] w-full text-muted-foreground"
+              >
+                <title>Items sold by category</title>
+                <desc>
+                  The vertical axis shows the number of items sold. The horizontal axis shows Bowl,
+                  Plate, Bigger Plate, Single, and Soda.
+                </desc>
+                {Array.from({ length: 5 }, (_, index) => {
+                  const value = (axisMaximum / 4) * index;
+                  const y = yFor(value);
+                  return (
+                    <g key={value}>
+                      <line
+                        x1={chart.left}
+                        x2={chart.width - chart.right}
+                        y1={y}
+                        y2={y}
+                        stroke="currentColor"
+                        strokeOpacity="0.2"
+                      />
+                      <text
+                        x={chart.left - 10}
+                        y={y + 4}
+                        textAnchor="end"
+                        className="fill-current text-xs"
+                      >
+                        {value}
+                      </text>
+                    </g>
+                  );
+                })}
+                <line
+                  x1={chart.left}
+                  x2={chart.left}
+                  y1={chart.top}
+                  y2={chart.top + plotHeight}
+                  stroke="currentColor"
+                />
+                <line
+                  x1={chart.left}
+                  x2={chart.width - chart.right}
+                  y1={chart.top + plotHeight}
+                  y2={chart.top + plotHeight}
+                  stroke="currentColor"
+                />
+                <text
+                  x="18"
+                  y={chart.top + plotHeight / 2}
+                  textAnchor="middle"
+                  transform={`rotate(-90 18 ${chart.top + plotHeight / 2})`}
+                  className="fill-current text-sm"
                 >
-                  <span className="truncate text-sm font-medium text-foreground">
-                    {row.comboName}
-                  </span>
-                  <div
-                    role="meter"
-                    aria-label={`${row.comboName} sold`}
-                    aria-valuemin={0}
-                    aria-valuemax={maximumQuantity}
-                    aria-valuenow={row.quantitySold}
-                    className="h-5 overflow-hidden rounded-full bg-muted"
-                  >
-                    <div
-                      className="h-full rounded-full bg-primary"
-                      style={{
-                        width: `${(row.quantitySold / maximumQuantity) * 100}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="min-w-16 text-right text-sm font-semibold text-foreground">
-                    {row.quantitySold} sold
-                  </span>
-                </li>
-              ))}
-            </ol>
+                  Number of items sold
+                </text>
+                {chartData.map((row, index) => {
+                  const x = chart.left + categoryWidth * index + (categoryWidth - barWidth) / 2;
+                  const y = yFor(row.quantitySold);
+                  return (
+                    <g key={row.categoryName}>
+                      <rect
+                        x={x}
+                        y={y}
+                        width={barWidth}
+                        height={chart.top + plotHeight - y}
+                        rx="4"
+                        fill="var(--primary)"
+                      >
+                        <title>
+                          {row.categoryName}: {row.quantitySold} items sold
+                        </title>
+                      </rect>
+                      <text
+                        x={x + barWidth / 2}
+                        y={chart.height - 28}
+                        textAnchor="middle"
+                        className="fill-current text-xs"
+                      >
+                        {row.categoryName}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
           </div>
         )}
       </CardContent>

@@ -178,7 +178,7 @@ public class OrderRepository {
                         + "UPDATE orders SET order_total = totals.cash_total, "
                         + "rewards_spent = totals.points_spent::int, "
                         + "rewards_earned = CASE WHEN customer_id IS NULL THEN 0 "
-                        + "ELSE ROUND((totals.cash_total * 10)::numeric)::int END "
+                        + "ELSE CEIL(ROUND(totals.cash_total::numeric, 2))::int END "
                         + "FROM totals WHERE order_id = ? RETURNING " + COLUMNS);
         for (int i = 1; i <= 5; i++) {
             stmt.setInt(i, orderId);
@@ -189,12 +189,11 @@ public class OrderRepository {
     private void applyRewards(Connection conn, Order order) throws SQLException {
         try (PreparedStatement stmt = conn.prepareStatement(
                 "UPDATE users SET rewards_points = COALESCE(rewards_points, 0) + ? - ? "
-                        + "WHERE user_id = ? AND COALESCE(rewards_points, 0) + ? >= ?")) {
+                        + "WHERE user_id = ? AND COALESCE(rewards_points, 0) >= ?")) {
             stmt.setInt(1, order.rewardsEarned());
             stmt.setInt(2, order.rewardsSpent());
             stmt.setInt(3, order.customerId());
-            stmt.setInt(4, order.rewardsEarned());
-            stmt.setInt(5, order.rewardsSpent());
+            stmt.setInt(4, order.rewardsSpent());
             if (stmt.executeUpdate() == 0) {
                 throw new IllegalArgumentException("Not enough rewards points");
             }

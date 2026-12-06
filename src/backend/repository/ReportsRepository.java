@@ -25,14 +25,23 @@ public class ReportsRepository {
     public ReportsRepository(DataSource pool) { this.pool = pool; }
 
     private static final String SALES_QUERY =
-            "SELECT c.combo_name::text AS combo_name, "
-                    + "SUM(od.order_qty) AS quantity_sold "
+            "WITH categories(category_order, category_name) AS (VALUES "
+                    + "(1, 'Bowl'), (2, 'Plate'), (3, 'Bigger Plate'), (4, 'Single'), (5, 'Soda')), "
+                    + "sales AS (SELECT CASE c.combo_name::text "
+                    + "WHEN 'Bowl' THEN 'Bowl' WHEN 'Bowl Combo' THEN 'Bowl' "
+                    + "WHEN 'Plate' THEN 'Plate' WHEN 'Plate Combo' THEN 'Plate' "
+                    + "WHEN 'Bigger Plate' THEN 'Bigger Plate' WHEN 'Bigger Plate Combo' THEN 'Bigger Plate' "
+                    + "WHEN 'A la carte' THEN 'Single' WHEN 'Appetizer' THEN 'Single' "
+                    + "WHEN 'Drink' THEN 'Soda' END AS category_name, "
+                    + "SUM(od.order_qty)::int AS quantity_sold "
                     + "FROM orders o "
                     + "JOIN order_details od ON od.order_id = o.order_id "
                     + "JOIN combos c ON c.combo_id = od.combo_id "
                     + "WHERE o.order_status = 'paid' AND " + ORDER_DATE + " BETWEEN ? AND ? "
-                    + "GROUP BY c.combo_id, c.combo_name "
-                    + "ORDER BY c.combo_name";
+                    + "GROUP BY c.combo_name) "
+                    + "SELECT categories.category_name, COALESCE(sales.quantity_sold, 0)::int AS quantity_sold "
+                    + "FROM categories LEFT JOIN sales ON sales.category_name = categories.category_name "
+                    + "ORDER BY categories.category_order";
 
     private static final String USAGE_QUERY =
             "SELECT i.ingredient_name, i.storage_type::text AS storage_type, i.measurement_units, "
@@ -80,7 +89,7 @@ public class ReportsRepository {
             ResultSet rs = stmt.executeQuery();
             while (rs.next()) {
                 rows.add(new SalesReportRow(
-                    rs.getString("combo_name"),
+                    rs.getString("category_name"),
                     rs.getInt("quantity_sold")));
             }
         }

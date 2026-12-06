@@ -44,8 +44,7 @@ const COMBO_IDS: Record<string, number> = {
     Drink: 5,
 };
 
-// Drink lines are split into one order line per drink and can't be paid with points
-const canUsePoints = (name: string) => name !== "Drink" && COMBO_IDS[name] != null;
+const canUsePoints = (name: string) => COMBO_IDS[name] != null;
 
 const CAPACITY: Record<string, number> = {
     Bowl: 1,
@@ -85,7 +84,7 @@ type MenuItem = {
     menuItemId: number;
     menuItemName: string;
     premiumCharge: number;
-    premiumRewardCost: number;
+    premiumRewardCost: number | null;
     isActive: boolean;
     menuItemType: string;
 };
@@ -111,6 +110,9 @@ const controlClass = "min-h-10 px-3 text-sm";
 
 const inputClass =
     "h-12 min-w-0 flex-1 rounded-lg border border-input bg-background px-4 text-base text-foreground placeholder:text-muted-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+const premiumPoints = (item: MenuItem) =>
+    item.premiumRewardCost ?? Math.round(item.premiumCharge * 10);
 
 // "Orange Chicken, Orange Chicken, Broccoli" -> "2× Orange Chicken, Broccoli"
 const summarize = (names: string[]) => {
@@ -157,7 +159,7 @@ function Chip({
                     <span
                         className={`block text-sm font-normal ${selected ? "text-primary-foreground" : "text-muted-foreground"}`}
                     >
-                        +${item.premiumCharge.toFixed(2)}
+                        +${item.premiumCharge.toFixed(2)} · +{premiumPoints(item)} pts
                     </span>
                 )}
             </span>
@@ -224,7 +226,7 @@ function CountChip({
                         <span
                             className={`block text-sm font-normal ${selected ? "text-primary-foreground" : "text-muted-foreground"}`}
                         >
-                            +${item.premiumCharge.toFixed(2)}
+                            +${item.premiumCharge.toFixed(2)} · +{premiumPoints(item)} pts
                         </span>
                     )}
                 </span>
@@ -308,8 +310,7 @@ function OrderScreen({ role }: { role: DevRole }) {
     const drinks = activeMenu.filter((m) => m.menuItemType === "DRINK");
     const findItem = (name: string) => menu.find((m) => m.menuItemName === name);
 
-    // Server price for a combo; falls back to the hardcoded price until /combos loads
-    // (or if the combo has no price, e.g. A la carte is 0 in the DB)
+    // Server price for a combo; falls back to the hardcoded price until /combos loads.
     const comboPrice = (comboId: number, fallback: number) => {
         const price = comboPrices[comboId];
         return price != null && price > 0 ? price : fallback;
@@ -362,12 +363,12 @@ function OrderScreen({ role }: { role: DevRole }) {
                     throw new Error(`HTTP error: ${response.status}`);
                 return response.json();
             })
-            .then((data: { comboId: number; rewardsCost: number; price: number }[]) => {
+            .then((data: { comboId: number; rewardsCost: number; comboPrice: number }[]) => {
                 const costs: Record<number, number> = {};
                 const prices: Record<number, number> = {};
                 for (const combo of data) {
                     costs[combo.comboId] = combo.rewardsCost ?? 0;
-                    if (combo.price != null) prices[combo.comboId] = Number(combo.price);
+                    if (combo.comboPrice != null) prices[combo.comboId] = Number(combo.comboPrice);
                 }
                 setRewardCosts(costs);
                 setComboPrices(prices);
@@ -474,12 +475,16 @@ function OrderScreen({ role }: { role: DevRole }) {
 
     const linePoints = (line: CartItem, quantity = line.quantity) => {
         const comboId = COMBO_IDS[line.name];
-        const base =
+        const basePerCombo =
             comboId != null && comboId in rewardCosts
                 ? rewardCosts[comboId]
-                : Math.round(basePrice(line.name, line.items) * 90);
+                : Math.round(sizePrice(line.name) * 10);
+        const base = basePerCombo * (line.name === "Drink" ? line.items.length : 1);
         const premium = line.items.reduce(
-            (sum, name) => sum + (findItem(name)?.premiumRewardCost ?? 0),
+            (sum, name) => {
+                const item = findItem(name);
+                return sum + (item ? premiumPoints(item) : 0);
+            },
             0,
         );
         return (base + premium) * quantity;
@@ -644,7 +649,7 @@ function OrderScreen({ role }: { role: DevRole }) {
             comboId: COMBO_IDS.Drink,
             quantity: line.quantity,
             menuItemIds: [item.menuItemId],
-            paidWithRewards: false,
+            paidWithRewards: line.paidWithRewards,
         }));
     };
 
@@ -902,6 +907,11 @@ function OrderScreen({ role }: { role: DevRole }) {
                                             +${(premiumTotal(item.items) * item.quantity).toFixed(2)} premium
                                         </p>
                                     )}
+                                    {!item.paidWithRewards && canUsePoints(item.name) && (
+                                        <p className="text-sm text-muted-foreground">
+                                            {linePoints(item).toLocaleString()} points to redeem
+                                        </p>
+                                    )}
                                 </div>
                                 <span className="shrink-0 text-base font-semibold">
                                     {item.paidWithRewards
@@ -951,7 +961,9 @@ function OrderScreen({ role }: { role: DevRole }) {
                                         {item.paidWithRewards && (
                                             <Check aria-hidden="true" />
                                         )}
-                                        {item.paidWithRewards ? "Using points" : "Use points"}
+                                        {item.paidWithRewards
+                                            ? "Using points"
+                                            : `Use points (${linePoints(item).toLocaleString()})`}
                                     </Button>
                                 )}
                                 <Button
@@ -1054,6 +1066,11 @@ function OrderScreen({ role }: { role: DevRole }) {
                             <span>{pointsNeeded.toLocaleString()} pts</span>
                         </div>
                     )}
+                    {cashTotal > 0 && (role === "customer" || account) && (
+                        <p className="text-sm text-muted-foreground">
+                            Earn {Math.ceil(cashTotal).toLocaleString()} points on this cash total.
+                        </p>
+                    )}
                 </div>
             )}
         </div>
@@ -1100,7 +1117,16 @@ function OrderScreen({ role }: { role: DevRole }) {
                                             Alt+{index + 1}
                                         </kbd>
                                         <span className="text-base font-semibold text-foreground">
-                                            ${sizePrice(label).toFixed(2)}
+                                            <span className="block text-right">
+                                                ${sizePrice(label).toFixed(2)}
+                                            </span>
+                                            <span className="block text-right text-sm font-normal text-muted-foreground">
+                                                {(
+                                                    rewardCosts[COMBO_IDS[label]] ??
+                                                    Math.round(sizePrice(label) * 10)
+                                                ).toLocaleString()}{" "}
+                                                pts
+                                            </span>
                                         </span>
                                     </span>
                                 </button>

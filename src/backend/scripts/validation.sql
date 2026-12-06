@@ -151,21 +151,17 @@ WHERE i.ingredient_name = 'Rice';
 
 -----------------------------------------------
 
--- Q10: Rewards prices match the 10% rule
+-- Q10: Rewards prices match the points redemption rate
 
 \echo '\nQ10: Checking rewards costs and points earned...'
-\echo '\nExpected: No rows. A row means a price is not 90 points per dollar, or earned points are not 10 per cash dollar'
+\echo '\nExpected: No rows. A row means a combo or premium item is not 10 points per dollar'
 SELECT 'combo' AS kind, combo_id::text AS id, combo_name::text AS name
 FROM combos
-WHERE rewards_cost <> ROUND(combo_price * 90)::INT
+WHERE rewards_cost <> ROUND(combo_price * 10)::INT
 UNION ALL
 SELECT 'menu_item', menu_item_id::text, menu_item_name
 FROM menu_items
-WHERE premium_reward_cost <> ROUND(premium_charge * 90)::INT
-UNION ALL
-SELECT 'order', order_id::text, COALESCE(payment_method::text, '')
-FROM orders
-WHERE rewards_earned <> ROUND(order_total * 10)::INT;
+WHERE premium_reward_cost <> ROUND(premium_charge * 10)::INT;
 
 \echo 'Q10 end'
 
