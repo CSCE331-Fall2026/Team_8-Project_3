@@ -3,18 +3,11 @@ import {
   BarChart3,
   PackageSearch,
   RefreshCw,
-  ShoppingCart,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
+import { CollapsibleCard } from "./CollapsibleCard";
 import { Button } from "./ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
 
 export type StorageType = "pantry" | "freezer" | "refrigerator";
 
@@ -202,17 +195,13 @@ function SalesReport({
     chart.top + plotHeight - (value / axisMaximum) * plotHeight;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h3" className="flex items-center gap-2">
-          <ShoppingCart className="size-5" aria-hidden="true" />
-          Sales Report
-        </CardTitle>
-        <CardDescription>
-          Items sold by category over a selected time window
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    <CollapsibleCard
+      title="Sales Report"
+      description="Items sold by category over a selected time window"
+      headingLevel="h3"
+      defaultOpen
+    >
+      <div className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <DateRangeFields
             prefix="sales-report"
@@ -330,8 +319,8 @@ function SalesReport({
             </div>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </CollapsibleCard>
   );
 }
 
@@ -359,17 +348,13 @@ function ProductUsage({
   const maximumUsage = Math.max(...rows.map((row) => row.quantityUsed), 1);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h3" className="flex items-center gap-2">
-          <BarChart3 className="size-5" aria-hidden="true" />
-          Product Usage Chart
-        </CardTitle>
-        <CardDescription>
-          Inventory usage by storage type over a selected time window
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    <CollapsibleCard
+      title="Product Usage Chart"
+      description="Inventory usage by storage type over a selected time window"
+      headingLevel="h3"
+      defaultOpen
+    >
+      <div className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr_auto] lg:items-end">
           <DateRangeFields
             prefix="usage-report"
@@ -452,8 +437,8 @@ function ProductUsage({
             </div>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </CollapsibleCard>
   );
 }
 
@@ -471,17 +456,13 @@ function RestockReport({
   onGenerate: () => void;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h3" className="flex items-center gap-2">
-          <PackageSearch className="size-5" aria-hidden="true" />
-          Restock Report
-        </CardTitle>
-        <CardDescription>
-          Items below minimum stock, grouped by storage and shelf life
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    <CollapsibleCard
+      title="Restock Report"
+      description="Items below minimum stock, grouped by storage and shelf life"
+      headingLevel="h3"
+      defaultOpen
+    >
+      <div className="grid gap-4">
         <div className="flex flex-wrap items-end gap-3">
           <StorageFilter
             id="restock-storage"
@@ -551,8 +532,8 @@ function RestockReport({
             </table>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </CollapsibleCard>
   );
 }
 
@@ -590,17 +571,13 @@ function XReport({
     `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h3" className="flex items-center gap-2">
-          <RefreshCw className="size-5" aria-hidden="true" />
-          X-Report
-        </CardTitle>
-        <CardDescription>
-          Sales per hour for the current day of operation; rerunning does not change data
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    <CollapsibleCard
+      title="X-Report"
+      description="Sales per hour for the current day of operation; rerunning does not change data"
+      headingLevel="h3"
+      defaultOpen
+    >
+      <div className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
           <span className="text-sm font-medium text-foreground">Operating date: {today()}</span>
           <Button
@@ -698,8 +675,8 @@ function XReport({
             </svg>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </CollapsibleCard>
   );
 }
 
@@ -819,67 +796,69 @@ export function ManagerReports() {
   }, [generateXReport]);
 
   return (
-    <section aria-labelledby="manager-reports-heading" className="mb-6 grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="manager-reports-heading" className="text-xl font-bold text-foreground">
-            Reports
-          </h2>
+    <CollapsibleCard
+      title="Reports"
+      description="Review sales, usage, restock, and hourly sales reports"
+      headingLevel="h2"
+      defaultOpen
+    >
+      <div className="grid gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
             Reports load automatically and refresh when their criteria change.
           </p>
+          <Button
+            variant="outline"
+            onClick={() => void generateAllReports()}
+            disabled={Object.values(loading).some(Boolean)}
+          >
+            <RefreshCw
+              className={Object.values(loading).some(Boolean) ? "animate-spin" : ""}
+              aria-hidden="true"
+            />
+            Refresh reports
+          </Button>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => void generateAllReports()}
-          disabled={Object.values(loading).some(Boolean)}
-        >
-          <RefreshCw
-            className={Object.values(loading).some(Boolean) ? "animate-spin" : ""}
-            aria-hidden="true"
+        {reportError && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            {reportError}
+          </div>
+        )}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <SalesReport
+            rows={salesRows}
+            startDate={salesStart}
+            endDate={salesEnd}
+            loading={loading.sales}
+            onStartDateChange={setSalesStart}
+            onEndDateChange={setSalesEnd}
+            onGenerate={generateSales}
           />
-          Refresh reports
-        </Button>
-      </div>
-      {reportError && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-          {reportError}
+          <XReport
+            rows={hourlySalesRows}
+            loading={loading.x}
+            onGenerate={generateXReport}
+          />
+          <ProductUsage
+            rows={usageRows}
+            startDate={usageStart}
+            endDate={usageEnd}
+            storageType={usageStorage}
+            loading={loading.usage}
+            onStartDateChange={setUsageStart}
+            onEndDateChange={setUsageEnd}
+            onStorageTypeChange={setUsageStorage}
+            onGenerate={generateUsage}
+          />
+          <RestockReport
+            rows={restockRows}
+            storageType={restockStorage}
+            loading={loading.restock}
+            onStorageTypeChange={setRestockStorage}
+            onGenerate={generateRestock}
+          />
         </div>
-      )}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SalesReport
-          rows={salesRows}
-          startDate={salesStart}
-          endDate={salesEnd}
-          loading={loading.sales}
-          onStartDateChange={setSalesStart}
-          onEndDateChange={setSalesEnd}
-          onGenerate={generateSales}
-        />
-        <XReport
-          rows={hourlySalesRows}
-          loading={loading.x}
-          onGenerate={generateXReport}
-        />
-        <ProductUsage
-          rows={usageRows}
-          startDate={usageStart}
-          endDate={usageEnd}
-          storageType={usageStorage}
-          loading={loading.usage}
-          onStartDateChange={setUsageStart}
-          onEndDateChange={setUsageEnd}
-          onStorageTypeChange={setUsageStorage}
-          onGenerate={generateUsage}
-        />
-        <RestockReport
-          rows={restockRows}
-          storageType={restockStorage}
-          loading={loading.restock}
-          onStorageTypeChange={setRestockStorage}
-          onGenerate={generateRestock}
-        />
       </div>
-    </section>
+    </CollapsibleCard>
   );
 }
