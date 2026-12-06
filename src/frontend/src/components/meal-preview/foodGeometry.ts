@@ -311,21 +311,21 @@ function pieRoll() {
 }
 
 function cup() {
-    const body = prep(new THREE.CylinderGeometry(0.2, 0.155, 0.55, 32, 12));
-    body.translate(0, 0.275, 0);
+    const body = prep(
+        new THREE.LatheGeometry(
+            [
+                new THREE.Vector2(0, 0.01),
+                new THREE.Vector2(0.155, 0.01),
+                new THREE.Vector2(0.2, 0.55),
+                new THREE.Vector2(0.18, 0.55),
+                new THREE.Vector2(0.14, 0.07),
+                new THREE.Vector2(0, 0.07),
+            ],
+            32,
+        ),
+    );
     finish(body, (_x, y) => (y > 0.2 && y < 0.36 ? "#b3170e" : "#ffffff"));
-    const lid = prep(new THREE.CylinderGeometry(0.212, 0.205, 0.035, 32));
-    lid.translate(0, 0.565, 0);
-    finish(lid, "#f4f4f4");
-    const dome = prep(new THREE.SphereGeometry(0.19, 28, 6, 0, Math.PI * 2, 0, Math.PI / 2));
-    dome.scale(1, 0.18, 1);
-    dome.translate(0, 0.58, 0);
-    finish(dome, "#f4f4f4");
-    const straw = prep(new THREE.CylinderGeometry(0.014, 0.014, 0.36, 8, 12));
-    straw.rotateZ(0.12);
-    straw.translate(0.04, 0.74, 0);
-    finish(straw, (_x, y) => (Math.sin(y * 70) > 0.3 ? "#da291c" : "#ffffff"));
-    return mergeGeometries([body, lid, dome, straw]);
+    return body;
 }
 
 function mulberry(seed: number) {
