@@ -337,25 +337,27 @@ function SalesReport({
                 })}
               </svg>
             </div>
-            <table className="sr-only">
-              <caption>
-                {t("reports.sales.tableCaption", { start: startDate, end: endDate })}
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t("reports.sales.category")}</th>
-                  <th scope="col">{t("reports.sales.itemsSold")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {chartData.map((row) => (
-                  <tr key={row.categoryName}>
-                    <td>{categoryName(row.categoryName)}</td>
-                    <td>{row.quantitySold}</td>
+            <div className="sr-only">
+              <table>
+                <caption>
+                  {t("reports.sales.tableCaption", { start: startDate, end: endDate })}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t("reports.sales.category")}</th>
+                    <th scope="col">{t("reports.sales.itemsSold")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {chartData.map((row) => (
+                    <tr key={row.categoryName}>
+                      <td>{categoryName(row.categoryName)}</td>
+                      <td>{row.quantitySold}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>
@@ -742,25 +744,27 @@ function XReport({
                 ))}
               </svg>
             </div>
-            <table className="sr-only">
-              <caption>{t("reports.x.tableCaption", { date: today() })}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t("reports.x.hour")}</th>
-                  <th scope="col">{t("reports.x.orders")}</th>
-                  <th scope="col">{t("reports.x.salesTotal")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activeHours.map((row) => (
-                  <tr key={row.hour}>
-                    <td>{row.hour}</td>
-                    <td>{row.orderCount}</td>
-                    <td>${row.salesTotal.toFixed(2)}</td>
+            <div className="sr-only">
+              <table>
+                <caption>{t("reports.x.tableCaption", { date: today() })}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t("reports.x.hour")}</th>
+                    <th scope="col">{t("reports.x.orders")}</th>
+                    <th scope="col">{t("reports.x.salesTotal")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {activeHours.map((row) => (
+                    <tr key={row.hour}>
+                      <td>{row.hour}</td>
+                      <td>{row.orderCount}</td>
+                      <td>${row.salesTotal.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>
