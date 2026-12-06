@@ -11,7 +11,8 @@ import java.util.List;
 
 public class MenuRepository {
     private static final String COLUMNS = "menu_item_id, menu_item_name::text AS menu_item_name, "
-            + "premium_charge, active, menu_item_type::text AS menu_item_type, premium_reward_cost, "
+            + "premium_charge, active, menu_item_type::text AS menu_item_type, "
+            + "ROUND(premium_charge::numeric * 10)::int AS premium_reward_cost, "
             + "image_path";
     private static final String IMAGE_BASE_URL = System.getenv().getOrDefault(
             "IMAGE_BASE_URL", "https://storage.googleapis.com/team8project3");

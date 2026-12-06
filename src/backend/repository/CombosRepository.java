@@ -13,7 +13,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class CombosRepository {
-    private static final String COLUMNS = "combo_id, combo_name::text AS combo_name, combo_price, rewards_cost, "
+    private static final String EFFECTIVE_PRICE =
+            "CASE WHEN combo_name::text = 'A la carte' AND COALESCE(combo_price, 0) = 0 "
+                    + "THEN 4.99 ELSE combo_price END";
+    private static final String COLUMNS = "combo_id, combo_name::text AS combo_name, "
+            + EFFECTIVE_PRICE + " AS combo_price, "
+            + "ROUND((" + EFFECTIVE_PRICE + ")::numeric * 10)::int AS rewards_cost, "
             + "image_path";
 
     private static final String IMAGE_BASE_URL = System.getenv().getOrDefault(
