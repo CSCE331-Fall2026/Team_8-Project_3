@@ -25,16 +25,14 @@ public class ReportsRepository {
     public ReportsRepository(DataSource pool) { this.pool = pool; }
 
     private static final String SALES_QUERY =
-            "SELECT mi.menu_item_name, "
-                    + "SUM(od.order_qty * cd.servings) AS quantity_sold, "
-                    + "COALESCE(SUM(od.order_qty * cd.servings * COALESCE(mi.premium_charge, 0)), 0) AS premium_revenue "
+            "SELECT c.combo_name::text AS combo_name, "
+                    + "SUM(od.order_qty) AS quantity_sold "
                     + "FROM orders o "
                     + "JOIN order_details od ON od.order_id = o.order_id "
-                    + "JOIN combo_details cd ON cd.order_detail_id = od.order_detail_id "
-                    + "JOIN menu_items mi ON mi.menu_item_id = cd.menu_item_id "
+                    + "JOIN combos c ON c.combo_id = od.combo_id "
                     + "WHERE o.order_status = 'paid' AND " + ORDER_DATE + " BETWEEN ? AND ? "
-                    + "GROUP BY mi.menu_item_id, mi.menu_item_name "
-                    + "ORDER BY mi.menu_item_name";
+                    + "GROUP BY c.combo_id, c.combo_name "
+                    + "ORDER BY c.combo_name";
 
     private static final String USAGE_QUERY =
             "SELECT i.ingredient_name, i.storage_type::text AS storage_type, i.measurement_units, "
@@ -82,9 +80,8 @@ public class ReportsRepository {
             ResultSet rs = stmt.executeQuery();
             while (rs.next()) {
                 rows.add(new SalesReportRow(
-                        rs.getString("menu_item_name"),
-                        rs.getInt("quantity_sold"),
-                        rs.getDouble("premium_revenue")));
+                    rs.getString("combo_name"),
+                    rs.getInt("quantity_sold")));
             }
         }
         return rows;
