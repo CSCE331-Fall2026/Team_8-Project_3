@@ -12,6 +12,9 @@ import models.*;
 import javax.sql.DataSource;
 
 public class OrderRepository {
+    private static final String EFFECTIVE_COMBO_PRICE =
+            "CASE WHEN c.combo_name::text = 'A la carte' AND COALESCE(c.combo_price, 0) = 0 "
+                    + "THEN 4.99 ELSE c.combo_price END";
     private static final String COLUMNS = "order_id, customer_id, cashier_id, order_status::text AS order_status, "
             + "order_channel::text AS order_channel, created_at::text AS created_at, updated_at::text AS updated_at, "
             + "payment_method::text AS payment_method, order_total, rewards_earned, rewards_spent";
@@ -161,17 +164,21 @@ public class OrderRepository {
     private Order writeOrderTotal(Connection conn, int orderId) throws SQLException {
         PreparedStatement stmt = conn.prepareStatement(
                 "WITH totals AS (SELECT "
-                        + "COALESCE((SELECT SUM(c.combo_price * od.order_qty) FROM order_details od "
+                        + "COALESCE((SELECT SUM((" + EFFECTIVE_COMBO_PRICE + ") * od.order_qty) "
+                        + "FROM order_details od "
                         + "JOIN combos c ON c.combo_id = od.combo_id "
                         + "WHERE od.order_id = ? AND NOT od.paid_with_rewards), 0) "
                         + "+ COALESCE((SELECT SUM(mi.premium_charge * od.order_qty) FROM order_details od "
                         + "JOIN combo_details cd ON cd.order_detail_id = od.order_detail_id "
                         + "JOIN menu_items mi ON mi.menu_item_id = cd.menu_item_id "
                         + "WHERE od.order_id = ? AND NOT od.paid_with_rewards), 0) AS cash_total, "
-                        + "COALESCE((SELECT SUM(c.rewards_cost * od.order_qty) FROM order_details od "
+                        + "COALESCE((SELECT SUM(ROUND((" + EFFECTIVE_COMBO_PRICE
+                        + ")::numeric * 10)::int * od.order_qty) "
+                        + "FROM order_details od "
                         + "JOIN combos c ON c.combo_id = od.combo_id "
                         + "WHERE od.order_id = ? AND od.paid_with_rewards), 0) "
-                        + "+ COALESCE((SELECT SUM(mi.premium_reward_cost * od.order_qty) FROM order_details od "
+                        + "+ COALESCE((SELECT SUM(ROUND(mi.premium_charge::numeric * 10)::int * od.order_qty) "
+                        + "FROM order_details od "
                         + "JOIN combo_details cd ON cd.order_detail_id = od.order_detail_id "
                         + "JOIN menu_items mi ON mi.menu_item_id = cd.menu_item_id "
                         + "WHERE od.order_id = ? AND od.paid_with_rewards), 0) AS points_spent) "

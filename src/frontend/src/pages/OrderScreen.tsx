@@ -84,7 +84,6 @@ type MenuItem = {
     menuItemId: number;
     menuItemName: string;
     premiumCharge: number;
-    premiumRewardCost: number | null;
     isActive: boolean;
     menuItemType: string;
 };
@@ -111,8 +110,7 @@ const controlClass = "min-h-10 px-3 text-sm";
 const inputClass =
     "h-12 min-w-0 flex-1 rounded-lg border border-input bg-background px-4 text-base text-foreground placeholder:text-muted-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-const premiumPoints = (item: MenuItem) =>
-    item.premiumRewardCost ?? Math.round(item.premiumCharge * 10);
+const premiumPoints = (item: MenuItem) => Math.round(item.premiumCharge * 10);
 
 // "Orange Chicken, Orange Chicken, Broccoli" -> "2× Orange Chicken, Broccoli"
 const summarize = (names: string[]) => {
@@ -289,9 +287,10 @@ function OrderScreen({ role }: { role: DevRole }) {
     const [step, setStep] = useState<Step>("size");
     // Where Back on the review step returns to when the order was opened mid-build
     const [returnStep, setReturnStep] = useState<Step | null>(null);
-    const [rewardCosts, setRewardCosts] = useState<Record<number, number>>({});
     const [comboPrices, setComboPrices] = useState<Record<number, number>>({});
     const [account, setAccount] = useState<RewardsAccount | null>(null);
+    const [accountLoading, setAccountLoading] = useState(role === "customer");
+    const [accountError, setAccountError] = useState<string | null>(null);
     const [lookupQuery, setLookupQuery] = useState("");
     const [lookupError, setLookupError] = useState<string | null>(null);
     const [lookingUp, setLookingUp] = useState(false);
@@ -363,14 +362,11 @@ function OrderScreen({ role }: { role: DevRole }) {
                     throw new Error(`HTTP error: ${response.status}`);
                 return response.json();
             })
-            .then((data: { comboId: number; rewardsCost: number; comboPrice: number }[]) => {
-                const costs: Record<number, number> = {};
+            .then((data: { comboId: number; comboPrice: number }[]) => {
                 const prices: Record<number, number> = {};
                 for (const combo of data) {
-                    costs[combo.comboId] = combo.rewardsCost ?? 0;
                     if (combo.comboPrice != null) prices[combo.comboId] = Number(combo.comboPrice);
                 }
-                setRewardCosts(costs);
                 setComboPrices(prices);
             })
             .catch((error) => console.error("Failed to fetch combos:", error));
@@ -378,13 +374,38 @@ function OrderScreen({ role }: { role: DevRole }) {
 
     useEffect(() => {
         if (role !== "customer") return;
+        let isCurrent = true;
         apiFetch("/users/me", {}, { role })
             .then((response) => {
                 if (!response.ok) throw new Error(`HTTP error: ${response.status}`);
                 return response.json();
             })
-            .then((me: RewardsAccount) => setAccount(me))
-            .catch((error) => console.error("Failed to fetch rewards:", error));
+            .then((me: RewardsAccount) => {
+                if (
+                    !me ||
+                    (me.rewardsPoints !== null && !Number.isFinite(me.rewardsPoints))
+                ) {
+                    throw new Error("Rewards balance response was invalid");
+                }
+                if (isCurrent) {
+                    setAccount({ ...me, rewardsPoints: me.rewardsPoints ?? 0 });
+                }
+            })
+            .catch((error) => {
+                console.error("Failed to fetch rewards:", error);
+                if (isCurrent) {
+                    setAccount(null);
+                    setAccountError(
+                        error instanceof Error ? error.message : "Failed to load rewards balance",
+                    );
+                }
+            })
+            .finally(() => {
+                if (isCurrent) setAccountLoading(false);
+            });
+        return () => {
+            isCurrent = false;
+        };
     }, [role]);
 
     // Move focus to the step heading whenever the step changes so keyboard/SR users stay oriented
@@ -474,11 +495,7 @@ function OrderScreen({ role }: { role: DevRole }) {
     };
 
     const linePoints = (line: CartItem, quantity = line.quantity) => {
-        const comboId = COMBO_IDS[line.name];
-        const basePerCombo =
-            comboId != null && comboId in rewardCosts
-                ? rewardCosts[comboId]
-                : Math.round(sizePrice(line.name) * 10);
+        const basePerCombo = Math.round(sizePrice(line.name) * 10);
         const base = basePerCombo * (line.name === "Drink" ? line.items.length : 1);
         const premium = line.items.reduce(
             (sum, name) => {
@@ -538,9 +555,12 @@ function OrderScreen({ role }: { role: DevRole }) {
         const line = cart.find((item) => item.id === id);
         if (!line || !canUsePoints(line.name)) return;
         if (!line.paidWithRewards) {
-            if (role === "cashier" && !account) {
+            if (!account) {
                 toast.add({
-                    title: "Look up a customer before using points",
+                    title:
+                        role === "cashier"
+                            ? "Look up a customer before using points"
+                            : "Rewards balance is not available yet",
                     type: "error",
                 });
                 return;
@@ -655,9 +675,12 @@ function OrderScreen({ role }: { role: DevRole }) {
 
     const handleCheckout = async () => {
         if (cart.length === 0 || submitting) return;
-        if (pointsNeeded > 0 && role === "cashier" && !account) {
+        if (pointsNeeded > 0 && !account) {
             toast.add({
-                title: "Look up a customer before using points",
+                title:
+                    role === "cashier"
+                        ? "Look up a customer before using points"
+                        : "Rewards balance is not available yet",
                 type: "error",
             });
             return;
@@ -988,12 +1011,6 @@ function OrderScreen({ role }: { role: DevRole }) {
                 </ul>
             )}
 
-            {role === "customer" && account && (
-                <p className="text-sm font-medium text-muted-foreground">
-                    Rewards balance: {pointsBalance.toLocaleString()} pts
-                </p>
-            )}
-
             {role === "cashier" && (
                 <form className="flex flex-col gap-2" onSubmit={handleLookup}>
                     <label
@@ -1121,11 +1138,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                                                 ${sizePrice(label).toFixed(2)}
                                             </span>
                                             <span className="block text-right text-sm font-normal text-muted-foreground">
-                                                {(
-                                                    rewardCosts[COMBO_IDS[label]] ??
-                                                    Math.round(sizePrice(label) * 10)
-                                                ).toLocaleString()}{" "}
-                                                pts
+                                                {Math.round(sizePrice(label) * 10).toLocaleString()} pts
                                             </span>
                                         </span>
                                     </span>
@@ -1258,6 +1271,24 @@ function OrderScreen({ role }: { role: DevRole }) {
                         </button>
                     )}
                 </div>
+
+                {role === "customer" && (
+                    <div className="mx-auto w-full max-w-lg px-6 pb-2">
+                        {accountLoading ? (
+                            <p role="status" className="text-sm text-muted-foreground">
+                                Loading rewards balance...
+                            </p>
+                        ) : accountError ? (
+                            <p role="alert" className="text-sm font-medium text-destructive">
+                                Rewards balance unavailable: {accountError}
+                            </p>
+                        ) : account ? (
+                            <p role="status" className="text-sm font-medium text-muted-foreground">
+                                Points available: {pointsBalance.toLocaleString()}
+                            </p>
+                        ) : null}
+                    </div>
+                )}
 
                 <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-6 md:justify-center md:pb-10">
                     <div className="flex flex-col gap-1.5">
