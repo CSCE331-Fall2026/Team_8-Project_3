@@ -24,9 +24,8 @@ export interface ReportDateRange {
 }
 
 export interface SalesReportRow {
-  itemName: string;
+  comboName: string;
   quantitySold: number;
-  premiumRevenue: number;
 }
 
 export interface ProductUsageRow {
@@ -186,6 +185,8 @@ function SalesReport({
   onEndDateChange: (value: string) => void;
   onGenerate: () => void;
 }) {
+  const maximumQuantity = Math.max(1, ...rows.map((row) => row.quantitySold));
+
   return (
     <Card>
       <CardHeader>
@@ -194,7 +195,7 @@ function SalesReport({
           Sales Report
         </CardTitle>
         <CardDescription>
-          Menu-item quantities and premium-charge revenue over a selected time window
+          Combos sold by meal size over a selected time window
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -219,32 +220,40 @@ function SalesReport({
             No matching paid sales were found for this date range.
           </EmptyReport>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">Premium revenue by menu item</caption>
-              <thead className="border-b border-border text-foreground">
-                <tr>
-                  <th scope="col" className="py-2 pr-4 font-semibold">
-                    Item
-                  </th>
-                  <th scope="col" className="py-2 pr-4 text-right font-semibold">
-                    Quantity
-                  </th>
-                  <th scope="col" className="py-2 text-right font-semibold">
-                    Premium revenue
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.itemName} className="border-b border-border last:border-0">
-                    <td className="py-2 pr-4">{row.itemName}</td>
-                    <td className="py-2 pr-4 text-right">{row.quantitySold}</td>
-                    <td className="py-2 text-right">${row.premiumRevenue.toFixed(2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div>
+            <p className="mb-3 text-sm font-medium text-muted-foreground">
+              Number of combos sold
+            </p>
+            <ol className="grid gap-3" aria-label="Combos sold">
+              {rows.map((row) => (
+                <li
+                  key={row.comboName}
+                  className="grid grid-cols-[minmax(6rem,0.8fr)_minmax(4rem,2fr)_auto] items-center gap-3"
+                >
+                  <span className="truncate text-sm font-medium text-foreground">
+                    {row.comboName}
+                  </span>
+                  <div
+                    role="meter"
+                    aria-label={`${row.comboName} sold`}
+                    aria-valuemin={0}
+                    aria-valuemax={maximumQuantity}
+                    aria-valuenow={row.quantitySold}
+                    className="h-5 overflow-hidden rounded-full bg-muted"
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{
+                        width: `${(row.quantitySold / maximumQuantity) * 100}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="min-w-16 text-right text-sm font-semibold text-foreground">
+                    {row.quantitySold} sold
+                  </span>
+                </li>
+              ))}
+            </ol>
           </div>
         )}
       </CardContent>
@@ -482,6 +491,30 @@ function XReport({
   loading: boolean;
   onGenerate: () => void;
 }) {
+  const salesByHour = new Map(rows.map((row) => [row.hour, row]));
+  const hourlyData = Array.from({ length: 24 }, (_, hour) => {
+    const label = `${String(hour).padStart(2, "0")}:00`;
+    const row = salesByHour.get(label);
+    return {
+      hour: label,
+      orderCount: row?.orderCount ?? 0,
+      salesTotal: row?.salesTotal ?? 0,
+    };
+  });
+  const maxSales = Math.max(1, ...hourlyData.map((row) => row.salesTotal));
+  const chart = { width: 720, height: 280, left: 64, right: 16, top: 16, bottom: 40 };
+  const plotWidth = chart.width - chart.left - chart.right;
+  const plotHeight = chart.height - chart.top - chart.bottom;
+  const xFor = (index: number) =>
+    chart.left + (index / (hourlyData.length - 1)) * plotWidth;
+  const yFor = (value: number) =>
+    chart.top + plotHeight - (value / maxSales) * plotHeight;
+  const linePoints = hourlyData
+    .map((row, index) => `${xFor(index)},${yFor(row.salesTotal)}`)
+    .join(" ");
+  const formatHour = (hour: number) =>
+    `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
+
   return (
     <Card>
       <CardHeader>
@@ -514,31 +547,81 @@ function XReport({
           </EmptyReport>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">Hourly sales X-Report</caption>
-              <thead className="border-b border-border text-foreground">
-                <tr>
-                  <th scope="col" className="py-2 pr-3 font-semibold">
-                    Hour
-                  </th>
-                  <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                    Orders
-                  </th>
-                  <th scope="col" className="py-2 text-right font-semibold">
-                    Sales
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.hour} className="border-b border-border last:border-0">
-                    <td className="py-2 pr-3">{row.hour}</td>
-                    <td className="py-2 pr-3 text-right">{row.orderCount}</td>
-                    <td className="py-2 text-right">${row.salesTotal.toFixed(2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <svg
+              role="img"
+              aria-label="Line chart of sales totals by hour for the current operating date"
+              viewBox={`0 0 ${chart.width} ${chart.height}`}
+              className="h-auto min-w-[36rem] w-full text-muted-foreground"
+            >
+              <title>Hourly sales</title>
+              <desc>
+                Sales totals for every hour from midnight through 11 PM. Missing hours are shown
+                as zero.
+              </desc>
+              {Array.from({ length: 5 }, (_, index) => {
+                const value = (maxSales * index) / 4;
+                const y = yFor(value);
+                return (
+                  <g key={index}>
+                    <line
+                      x1={chart.left}
+                      x2={chart.width - chart.right}
+                      y1={y}
+                      y2={y}
+                      stroke="currentColor"
+                      strokeOpacity="0.2"
+                    />
+                    <text
+                      x={chart.left - 8}
+                      y={y + 4}
+                      textAnchor="end"
+                      className="fill-current text-[11px]"
+                    >
+                      ${value.toFixed(2)}
+                    </text>
+                  </g>
+                );
+              })}
+              <line
+                x1={chart.left}
+                x2={chart.width - chart.right}
+                y1={chart.top + plotHeight}
+                y2={chart.top + plotHeight}
+                stroke="currentColor"
+              />
+              <polyline
+                points={linePoints}
+                fill="none"
+                stroke="var(--primary)"
+                strokeWidth="3"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              {hourlyData.map((row, index) => (
+                <circle
+                  key={row.hour}
+                  cx={xFor(index)}
+                  cy={yFor(row.salesTotal)}
+                  r="3"
+                  fill="var(--primary)"
+                >
+                  <title>
+                    {row.hour}: ${row.salesTotal.toFixed(2)}, {row.orderCount} orders
+                  </title>
+                </circle>
+              ))}
+              {[0, 6, 12, 18, 23].map((hour) => (
+                <text
+                  key={hour}
+                  x={xFor(hour)}
+                  y={chart.height - 10}
+                  textAnchor="middle"
+                  className="fill-current text-[11px]"
+                >
+                  {formatHour(hour)}
+                </text>
+              ))}
+            </svg>
           </div>
         )}
       </CardContent>

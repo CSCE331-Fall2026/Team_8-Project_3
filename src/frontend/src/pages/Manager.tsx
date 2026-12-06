@@ -25,6 +25,31 @@ interface Order {
   orderTotal: number;
 }
 
+const orderDateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "America/Chicago",
+  timeZoneName: "short",
+});
+
+function formatOrderDateTime(timestamp: string) {
+  const normalizedTimestamp = timestamp
+    .replace(" ", "T")
+    .replace(/(\.\d{3})\d+/, "$1")
+    .replace(/([+-]\d{2})$/, "$1:00");
+  const date = new Date(normalizedTimestamp);
+  if (Number.isNaN(date.getTime())) {
+    return { label: timestamp, dateTime: undefined };
+  }
+  return {
+    label: orderDateFormatter.format(date),
+    dateTime: date.toISOString(),
+  };
+}
+
 function Manager() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [prices, setPrices] = useState<Record<number, string>>({});
@@ -266,28 +291,36 @@ function Manager() {
 
             {orders.length > 0 ? (
               <ul className="grid gap-2">
-                {orders.map((order) => (
-                  <li
-                    key={order.orderId}
-                    className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[auto_1fr_auto] sm:items-center"
-                  >
-                    <div>
-                      <h3 className="text-base font-semibold text-foreground">
-                        Order #{order.orderId}
-                      </h3>
-                      <p className="text-sm text-muted-foreground">{order.createdAt}</p>
-                    </div>
-                    <div>
-                      <p className="text-base capitalize text-foreground">{order.orderStatus}</p>
-                      <p className="text-sm capitalize text-muted-foreground">
-                        {order.paymentMethod.replaceAll("_", " ")}
+                {orders.map((order) => {
+                  const createdAt = formatOrderDateTime(order.createdAt);
+                  return (
+                    <li
+                      key={order.orderId}
+                      className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[auto_1fr_auto] sm:items-center"
+                    >
+                      <div>
+                        <h3 className="text-base font-semibold text-foreground">
+                          Order #{order.orderId}
+                        </h3>
+                        <time
+                          dateTime={createdAt.dateTime}
+                          className="text-sm text-muted-foreground"
+                        >
+                          {createdAt.label}
+                        </time>
+                      </div>
+                      <div>
+                        <p className="text-base capitalize text-foreground">{order.orderStatus}</p>
+                        <p className="text-sm capitalize text-muted-foreground">
+                          {order.paymentMethod.replaceAll("_", " ")}
+                        </p>
+                      </div>
+                      <p className="text-base font-semibold text-foreground sm:text-right">
+                        ${order.orderTotal.toFixed(2)}
                       </p>
-                    </div>
-                    <p className="text-base font-semibold text-foreground sm:text-right">
-                      ${order.orderTotal.toFixed(2)}
-                    </p>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="py-8 text-center text-base text-muted-foreground">
