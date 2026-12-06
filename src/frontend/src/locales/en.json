@@ -509,5 +509,39 @@
     "loadFailed": "Failed to load inventory",
     "restockFailed": "Failed to restock {{name}}",
     "noItems": "No ingredients to show."
+  },
+  "comboNames": {
+    "Bowl": "Bowl",
+    "Plate": "Plate",
+    "Bigger Plate": "Bigger Plate",
+    "A la carte": "A la carte",
+    "Drink": "Drink",
+    "Bowl Combo": "Bowl Combo",
+    "Plate Combo": "Plate Combo",
+    "Bigger Plate Combo": "Bigger Plate Combo",
+    "Appetizer": "Appetizer"
+  },
+  "history": {
+    "pastOrders": "Past Orders",
+    "pastOrdersDescription": "Your most recent orders and what was in them",
+    "loading": "Loading your orders...",
+    "loadFailed": "Failed to load your orders",
+    "noOrders": "You haven't placed any orders yet.",
+    "orderHeading": "Order #{{id}}",
+    "lineQuantity": "{{count}}× {{name}}",
+    "paidWithPoints": "paid with points",
+    "pointsEarned_one": "+{{count}} point earned",
+    "pointsEarned_other": "+{{count}} points earned",
+    "pointsUsed_one": "−{{count}} point used",
+    "pointsUsed_other": "−{{count}} points used",
+    "pointsHistory": "Points History",
+    "pointsHistoryDescription": "Points earned and used on your recent orders, with your balance after each one",
+    "noPointsHistory": "No points earned or used yet.",
+    "tableCaption": "Points earned and used per order",
+    "date": "Date",
+    "order": "Order",
+    "earned": "Earned",
+    "used": "Used",
+    "balance": "Balance after"
   }
 }

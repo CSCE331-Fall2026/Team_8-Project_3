@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "../components/ui/card";
 import { useTranslation } from "react-i18next";
+import { CustomerOrderHistory } from "../components/CustomerOrderHistory";
 import { apiFetch } from "../lib/api";
 import i18n from "../lib/i18n";
 import { useMenuText } from "../lib/useMenuText";
@@ -338,6 +339,8 @@ function Profile() {
                 )}
               </CardContent>
             </Card>
+
+            {role === "customer" && <CustomerOrderHistory currentPoints={points} />}
           </div>
         )}
       </div>

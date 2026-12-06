@@ -45,6 +45,13 @@ public class OrderService {
         return orderRepository.getRecentOrders(n);
     }
 
+    public List<CustomerOrder> getCustomerOrders(int customerId, int limit) throws SQLException {
+        if (limit < 1 || limit > 100) {
+            throw new IllegalArgumentException("n must be between 1 and 100");
+        }
+        return orderRepository.getOrdersForCustomer(customerId, limit);
+    }
+
     public boolean updateOrder(int id, Order order) throws SQLException {
         return orderRepository.updateOrder(id, order);
     }

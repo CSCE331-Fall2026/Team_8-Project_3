@@ -22,6 +22,7 @@ public class OrderController {
     public void registerRoutes(JavalinConfig config) {
         config.routes.post("/orders", this::placeOrder,
                 UserRole.MANAGER, UserRole.CUSTOMER, UserRole.CASHIER);
+        config.routes.get("/orders/mine", this::getMyOrders, UserRole.CUSTOMER);
         config.routes.get("/orders/{orderID}", this::getOrderByID, UserRole.values());
         config.routes.get("/orders", this::getOrders,
                 UserRole.MANAGER, UserRole.KITCHEN, UserRole.CASHIER);
@@ -64,6 +65,18 @@ public class OrderController {
 
         List<Order> orders = orderService.getRecentOrders(n);
         ctx.json(orders);
+    }
+
+    // GET /orders/mine?n=20 (the signed-in customer's own orders, newest first)
+    public void getMyOrders(Context ctx) throws SQLException {
+        User caller = ctx.attribute("user");
+        int n = ctx.queryParamAsClass("n", Integer.class).getOrDefault(20);
+
+        try {
+            ctx.json(orderService.getCustomerOrders(caller.userId(), n));
+        } catch (IllegalArgumentException e) {
+            ctx.status(400).result(e.getMessage());
+        }
     }
 
     // PUT /orders/{orderID}

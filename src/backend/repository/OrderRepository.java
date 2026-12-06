@@ -68,6 +68,71 @@ public class OrderRepository {
         }
     }
 
+    public List<CustomerOrder> getOrdersForCustomer(int customerId, int limit) throws SQLException {
+        try (Connection conn = pool.getConnection()) {
+            List<Order> orders;
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "SELECT " + COLUMNS + " FROM orders WHERE customer_id = ? "
+                            + "ORDER BY created_at DESC LIMIT ?")) {
+                stmt.setInt(1, customerId);
+                stmt.setInt(2, limit);
+                orders = query(stmt);
+            }
+            if (orders.isEmpty()) {
+                return List.of();
+            }
+
+            // order_id -> order_detail_id -> line, kept in query order
+            Map<Integer, Map<Integer, OrderLineSummary>> linesByOrder = new HashMap<>();
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "SELECT od.order_id, od.order_detail_id, c.combo_name::text AS combo_name, "
+                            + "od.order_qty, od.paid_with_rewards, mi.menu_item_name, cd.servings "
+                            + "FROM order_details od "
+                            + "JOIN combos c ON c.combo_id = od.combo_id "
+                            + "LEFT JOIN combo_details cd ON cd.order_detail_id = od.order_detail_id "
+                            + "LEFT JOIN menu_items mi ON mi.menu_item_id = cd.menu_item_id "
+                            + "WHERE od.order_id = ANY(?) "
+                            + "ORDER BY od.order_id, od.order_detail_id, cd.combo_detail_id")) {
+                stmt.setArray(1, conn.createArrayOf("integer",
+                        orders.stream().map(Order::orderId).toArray()));
+                ResultSet rs = stmt.executeQuery();
+                while (rs.next()) {
+                    OrderLineSummary line = linesByOrder
+                            .computeIfAbsent(rs.getInt("order_id"), id -> new LinkedHashMap<>())
+                            .computeIfAbsent(rs.getInt("order_detail_id"), id -> {
+                                try {
+                                    return new OrderLineSummary(
+                                            rs.getString("combo_name"),
+                                            rs.getInt("order_qty"),
+                                            rs.getBoolean("paid_with_rewards"),
+                                            new ArrayList<>());
+                                } catch (SQLException e) {
+                                    throw new RuntimeException(e);
+                                }
+                            });
+                    String itemName = rs.getString("menu_item_name");
+                    // a double portion is listed twice
+                    for (int i = 0; itemName != null && i < Math.max(1, rs.getInt("servings")); i++) {
+                        line.items().add(itemName);
+                    }
+                }
+            }
+            List<CustomerOrder> result = new ArrayList<>();
+            for (Order order : orders) {
+                Map<Integer, OrderLineSummary> lines = linesByOrder.getOrDefault(order.orderId(), Map.of());
+                result.add(new CustomerOrder(
+                        order.orderId(),
+                        order.createdAt(),
+                        order.orderStatus(),
+                        order.orderTotal(),
+                        order.rewardsEarned(),
+                        order.rewardsSpent(),
+                        new ArrayList<>(lines.values())));
+            }
+            return result;
+        }
+    }
+
     // Fields left null in the request keep their current value
     public boolean updateOrder(int id, Order order) throws SQLException {
         try (Connection conn = pool.getConnection()) {

@@ -581,5 +581,39 @@
     "loadFailed": "No se pudo cargar el inventario",
     "restockFailed": "No se pudo reabastecer {{name}}",
     "noItems": "No hay ingredientes para mostrar."
+  },
+  "comboNames": {
+    "Bowl": "Tazón",
+    "Plate": "Plato",
+    "Bigger Plate": "Plato grande",
+    "A la carte": "A la carta",
+    "Drink": "Bebida",
+    "Bowl Combo": "Combo de tazón",
+    "Plate Combo": "Combo de plato",
+    "Bigger Plate Combo": "Combo de plato grande",
+    "Appetizer": "Aperitivo"
+  },
+  "history": {
+    "pastOrders": "Pedidos anteriores",
+    "pastOrdersDescription": "Tus pedidos más recientes y lo que incluían",
+    "loading": "Cargando tus pedidos...",
+    "loadFailed": "No se pudieron cargar tus pedidos",
+    "noOrders": "Todavía no has hecho ningún pedido.",
+    "orderHeading": "Pedido #{{id}}",
+    "lineQuantity": "{{count}}× {{name}}",
+    "paidWithPoints": "pagado con puntos",
+    "pointsEarned_one": "+{{count}} punto ganado",
+    "pointsEarned_other": "+{{count}} puntos ganados",
+    "pointsUsed_one": "−{{count}} punto usado",
+    "pointsUsed_other": "−{{count}} puntos usados",
+    "pointsHistory": "Historial de puntos",
+    "pointsHistoryDescription": "Puntos ganados y usados en tus pedidos recientes, con tu saldo después de cada uno",
+    "noPointsHistory": "Todavía no has ganado ni usado puntos.",
+    "tableCaption": "Puntos ganados y usados por pedido",
+    "date": "Fecha",
+    "order": "Pedido",
+    "earned": "Ganados",
+    "used": "Usados",
+    "balance": "Saldo después"
   }
 }
