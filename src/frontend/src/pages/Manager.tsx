@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
-import {
-  ManagerReports,
-} from "../components/ManagerReports";
+import { ManagerReports } from "../components/ManagerReports";
 import { CollapsibleCard } from "../components/CollapsibleCard";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
@@ -23,6 +21,7 @@ interface Order {
   updatedAt: string;
   paymentMethod: string;
   orderTotal: number;
+  rewardsSpent?: number;
 }
 
 const orderDateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -48,6 +47,12 @@ function formatOrderDateTime(timestamp: string) {
     label: orderDateFormatter.format(date),
     dateTime: date.toISOString(),
   };
+}
+
+function formatPaymentMethod(order: Order) {
+  const paymentMethod = order.paymentMethod.replaceAll("_", " ");
+  if ((order.rewardsSpent ?? 0) <= 0) return paymentMethod;
+  return order.orderTotal > 0 ? `${paymentMethod} + Rewards` : "Rewards";
 }
 
 function Manager() {
@@ -209,15 +214,23 @@ function Manager() {
         </Card>
       </section>
 
-      <ManagerReports />
+      <div className="mb-6">
+        <ManagerReports />
+      </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-        <CollapsibleCard
-          title="Menu Item Prices"
-          description="Update menu item premium charges"
-          headingLevel="h2"
-          defaultOpen
-        >
+      <CollapsibleCard
+        title="Menu and Order Management"
+        description="Manage menu item prices and review recent orders"
+        headingLevel="h2"
+        defaultOpen
+      >
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <CollapsibleCard
+            title="Menu Item Prices"
+            description="Update menu item premium charges"
+            headingLevel="h3"
+            defaultOpen
+          >
           {menuItems.length > 0 ? (
             <ul className="grid gap-2">
               {menuItems.map((menuItem) => (
@@ -263,14 +276,14 @@ function Manager() {
               No menu items to show.
             </p>
           )}
-        </CollapsibleCard>
+          </CollapsibleCard>
 
-        <CollapsibleCard
-          title="Order History"
-          description="Review the latest customer orders"
-          headingLevel="h2"
-          defaultOpen
-        >
+          <CollapsibleCard
+            title="Order History"
+            description="Review the latest customer orders"
+            headingLevel="h3"
+            defaultOpen
+          >
           <div>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <label htmlFor="order-count" className="text-sm font-medium text-foreground">
@@ -299,9 +312,9 @@ function Manager() {
                       className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[auto_1fr_auto] sm:items-center"
                     >
                       <div>
-                        <h3 className="text-base font-semibold text-foreground">
+                        <h4 className="text-base font-semibold text-foreground">
                           Order #{order.orderId}
-                        </h3>
+                        </h4>
                         <time
                           dateTime={createdAt.dateTime}
                           className="text-sm text-muted-foreground"
@@ -312,7 +325,7 @@ function Manager() {
                       <div>
                         <p className="text-base capitalize text-foreground">{order.orderStatus}</p>
                         <p className="text-sm capitalize text-muted-foreground">
-                          {order.paymentMethod.replaceAll("_", " ")}
+                          {formatPaymentMethod(order)}
                         </p>
                       </div>
                       <p className="text-base font-semibold text-foreground sm:text-right">
@@ -328,8 +341,9 @@ function Manager() {
               </p>
             )}
           </div>
-        </CollapsibleCard>
-      </div>
+          </CollapsibleCard>
+        </div>
+      </CollapsibleCard>
     </main>
   );
 }
