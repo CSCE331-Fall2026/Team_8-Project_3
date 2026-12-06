@@ -149,15 +149,20 @@ export function CustomerOrderHistory({ currentPoints }: { currentPoints: number 
                       })}
                     </ul>
                     {(order.rewardsEarned > 0 || order.rewardsSpent > 0) && (
-                      <p className="text-sm font-medium text-primary">
-                        {[
-                          order.rewardsEarned > 0 &&
-                            t("history.pointsEarned", { count: order.rewardsEarned }),
-                          order.rewardsSpent > 0 &&
-                            t("history.pointsUsed", { count: order.rewardsSpent }),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
+                      <p className="flex flex-wrap gap-x-2 text-sm font-medium">
+                        {order.rewardsEarned > 0 && (
+                          <span className="text-green-800">
+                            {t("history.pointsEarned", { count: order.rewardsEarned })}
+                          </span>
+                        )}
+                        {order.rewardsEarned > 0 && order.rewardsSpent > 0 && (
+                          <span aria-hidden="true" className="text-muted-foreground">·</span>
+                        )}
+                        {order.rewardsSpent > 0 && (
+                          <span className="text-destructive">
+                            {t("history.pointsUsed", { count: order.rewardsSpent })}
+                          </span>
+                        )}
                       </p>
                     )}
                   </li>
