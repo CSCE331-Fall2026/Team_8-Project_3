@@ -208,7 +208,6 @@ function SalesReport({
       title={t("reports.sales.title")}
       description={t("reports.sales.description")}
       headingLevel="h3"
-      defaultOpen
     >
       <div className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -395,7 +394,6 @@ function ProductUsage({
       title={t("reports.usage.title")}
       description={t("reports.usage.description")}
       headingLevel="h3"
-      defaultOpen
     >
       <div className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr_auto] lg:items-end">
@@ -509,7 +507,6 @@ function RestockReport({
       title={t("reports.restock.title")}
       description={t("reports.restock.description")}
       headingLevel="h3"
-      defaultOpen
     >
       <div className="grid gap-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -632,7 +629,6 @@ function XReport({
       title={t("reports.x.title")}
       description={t("reports.x.description")}
       headingLevel="h3"
-      defaultOpen
     >
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
@@ -893,7 +889,6 @@ export function ManagerReports() {
       title={t("reports.title")}
       description={t("reports.description")}
       headingLevel="h2"
-      defaultOpen
     >
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

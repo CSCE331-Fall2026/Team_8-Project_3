@@ -262,11 +262,11 @@ function Manager() {
         <ManagerReports />
       </div>
 
+      <div className="grid gap-6">
       <CollapsibleCard
-        title={t("manager.managementTitle")}
-        description={t("manager.managementDescription")}
+        title={t("manager.menuManagementTitle")}
+        description={t("manager.menuManagementDescription")}
         headingLevel="h2"
-        defaultOpen
       >
         <div className="grid gap-4">
           <AddMenuItemForm
@@ -280,7 +280,6 @@ function Manager() {
               title={t("manager.pricesTitle")}
               description={t("manager.pricesDescription")}
               headingLevel="h3"
-              defaultOpen
             >
             <div className="grid gap-6">
             <section aria-labelledby="menu-items-heading" className="grid gap-3">
@@ -359,13 +358,14 @@ function Manager() {
             <RestockInventory />
             </div>
             </CollapsibleCard>
+        </div>
+      </CollapsibleCard>
 
-            <CollapsibleCard
-              title={t("manager.historyTitle")}
-              description={t("manager.historyDescription")}
-              headingLevel="h3"
-              defaultOpen
-            >
+      <CollapsibleCard
+        title={t("manager.orderManagementTitle")}
+        description={t("manager.orderManagementDescription")}
+        headingLevel="h2"
+      >
             <div>
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <label htmlFor="order-count" className="text-sm font-medium text-foreground">
@@ -394,9 +394,9 @@ function Manager() {
                         className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[auto_1fr_auto] sm:items-center"
                       >
                         <div>
-                          <h4 className="text-base font-semibold text-foreground">
+                          <h3 className="text-base font-semibold text-foreground">
                             {t("manager.orderNumber", { id: order.orderId })}
-                          </h4>
+                          </h3>
                           <time
                             dateTime={createdAt.dateTime}
                             className="text-sm text-muted-foreground"
@@ -425,9 +425,8 @@ function Manager() {
                 </p>
               )}
             </div>
-            </CollapsibleCard>
-        </div>
       </CollapsibleCard>
+      </div>
     </main>
   );
 }
