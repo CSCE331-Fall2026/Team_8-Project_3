@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { AddMenuItemForm } from "../components/AddMenuItemForm";
 import { ManagerReports } from "../components/ManagerReports";
+import { RestockInventory } from "../components/RestockInventory";
 import { CollapsibleCard } from "../components/CollapsibleCard";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
@@ -366,6 +367,10 @@ function Manager() {
           </div>
         </div>
       </CollapsibleCard>
+
+      <div className="mt-6">
+        <RestockInventory />
+      </div>
     </main>
   );
 }

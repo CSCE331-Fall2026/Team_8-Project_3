@@ -559,5 +559,17 @@
     "invalidQuantity": "Las cantidades de los ingredientes deben ser mayores que 0.",
     "ingredientsLoadFailed": "No se pudieron cargar los ingredientes",
     "saveFailed": "No se pudo agregar el artículo del menú"
+  },
+  "restockInventory": {
+    "title": "Reabastecer inventario",
+    "description": "Agrega existencias a un ingrediente. Su fecha de caducidad se restablece a hoy más su vida útil.",
+    "amountFor": "Cantidad de {{name}} a agregar, en {{unit}}",
+    "restock": "Reabastecer",
+    "restocking": "Reabasteciendo...",
+    "restocked": "Se agregaron {{amount}} {{unit}} de {{name}}. Nueva fecha de caducidad: {{date}}.",
+    "invalidAmount": "Ingresa una cantidad mayor que 0.",
+    "loadFailed": "No se pudo cargar el inventario",
+    "restockFailed": "No se pudo reabastecer {{name}}",
+    "noItems": "No hay ingredientes para mostrar."
   }
 }

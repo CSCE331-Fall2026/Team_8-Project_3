@@ -96,6 +96,19 @@ public class IngredientRepository {
         }
     }
 
+    public Ingredient restockIngredient(int id, double quantity) throws SQLException {
+        try (Connection conn = pool.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(
+                     "UPDATE ingredients SET quantity_in_stock = quantity_in_stock + ?, "
+                             + "expiry_date = now() + COALESCE(shelf_life_days, 14) * INTERVAL '1 day' "
+                             + "WHERE ingredient_id = ? RETURNING " + COLUMNS)) {
+            stmt.setDouble(1, quantity);
+            stmt.setInt(2, id);
+            List<Ingredient> updated = query(stmt);
+            return updated.isEmpty() ? null : updated.get(0);
+        }
+    }
+
     private List<Ingredient> query(PreparedStatement stmt) throws SQLException {
         List<Ingredient> ingredients = new ArrayList<>();
         ResultSet rs = stmt.executeQuery();

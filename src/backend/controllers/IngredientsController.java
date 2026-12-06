@@ -7,6 +7,7 @@ import io.javalin.http.Context;
 import io.javalin.config.JavalinConfig;
 
 import models.Ingredient;
+import models.RestockRequest;
 import models.UserRole;
 import services.IngredientService;
 
@@ -26,6 +27,7 @@ public class IngredientsController {
         config.routes.get("/ingredients/{ingredientID}", this::getIngredientByID,
                 UserRole.MANAGER, UserRole.CASHIER, UserRole.KITCHEN);
         config.routes.put("/ingredients/{ingredientID}", this::updateIngredient, UserRole.MANAGER);
+        config.routes.post("/ingredients/{ingredientID}/restock", this::restockIngredient, UserRole.MANAGER);
         config.routes.delete("/ingredients/{ingredientID}", this::deleteIngredient, UserRole.MANAGER);
     }
 
@@ -66,6 +68,23 @@ public class IngredientsController {
             return;
         }
         ctx.status(200).result("Ingredient updated");
+    }
+
+    // POST /ingredients/{ingredientID}/restock
+    public void restockIngredient(Context ctx) throws SQLException {
+        int ingredientID = ctx.pathParamAsClass("ingredientID", Integer.class).get();
+        RestockRequest request = ctx.bodyAsClass(RestockRequest.class);
+
+        try {
+            Ingredient restocked = ingredientService.restockIngredient(ingredientID, request);
+            if (restocked == null) {
+                ctx.status(404).result("Ingredient not found");
+                return;
+            }
+            ctx.json(restocked);
+        } catch (IllegalArgumentException e) {
+            ctx.status(400).result(e.getMessage());
+        }
     }
 
     // DELETE /ingredients/{ingredientID}

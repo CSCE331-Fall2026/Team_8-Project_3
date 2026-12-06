@@ -487,5 +487,17 @@
     "invalidQuantity": "Ingredient quantities must be greater than 0.",
     "ingredientsLoadFailed": "Failed to load ingredients",
     "saveFailed": "Failed to add the menu item"
+  },
+  "restockInventory": {
+    "title": "Restock Inventory",
+    "description": "Add stock to an ingredient. Its expiry date resets to today plus its shelf life.",
+    "amountFor": "Amount of {{name}} to add, in {{unit}}",
+    "restock": "Restock",
+    "restocking": "Restocking...",
+    "restocked": "Added {{amount}} {{unit}} of {{name}}. New expiry: {{date}}.",
+    "invalidAmount": "Enter an amount greater than 0.",
+    "loadFailed": "Failed to load inventory",
+    "restockFailed": "Failed to restock {{name}}",
+    "noItems": "No ingredients to show."
   }
 }
