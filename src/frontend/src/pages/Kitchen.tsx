@@ -203,7 +203,7 @@ function Kitchen() {
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">{t("kitchen.expires")}</p>
-                      <p className="text-base text-foreground">{ingredient.expiryDate}</p>
+                      <p className="text-base text-foreground">{ingredient.expiryDate?.slice(0, 10)}</p>
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">{t("kitchen.shelfLife")}</p>
