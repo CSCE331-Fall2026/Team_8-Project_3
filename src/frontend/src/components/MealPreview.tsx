@@ -699,6 +699,7 @@ function describeMeals(meals: PreviewMeal[]): string {
     const descriptions = meals.map((meal) => {
         const containerName = meal.size ?? "Meal";
         if (meal.items.length === 0) {
+            if (meal.size === "Drink") return "Drink cup";
             return `empty ${containerName}`;
         }
         return `${containerName} with ${meal.items.map((item) => item.name).join(", ")}`;
@@ -889,7 +890,12 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
             const cols = Math.max(1, Math.ceil(Math.sqrt(next.length)));
             const rows = Math.max(1, Math.ceil(next.length / cols));
             next.forEach((meal, index) => {
-                const container = meal.size ? (CONTAINERS[meal.size] ?? "plate") : null;
+                const isDrink = meal.size === "Drink";
+                const container = meal.size && !isDrink ? (CONTAINERS[meal.size] ?? "plate") : null;
+                const items =
+                    isDrink && meal.items.length === 0
+                        ? [{ name: "Drink", type: "DRINK" }]
+                        : meal.items;
                 const target = new THREE.Vector3(
                     ((index % cols) - (cols - 1) / 2) * CELL,
                     0,
@@ -926,15 +932,16 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
                     node.order = [];
                 }
 
-                const layout = container ?? "plate";
-                const regions = regionsFor(layout, meal.items);
-                if (isBowl(layout)) syncBowl(node, meal.items, regions, layout, now);
-                else syncSections(node, meal.items, regions, layout, now);
+                const layout = container ?? (isDrink ? "tray" : "plate");
+                const regions = regionsFor(layout, items);
+                if (isBowl(layout)) syncBowl(node, items, regions, layout, now);
+                else syncSections(node, items, regions, layout, now);
             });
 
             if (next.length <= 1) {
                 const size = next[0]?.size;
-                const radius = RADIUS[(size && CONTAINERS[size]) || "plate"];
+                const radius =
+                    size === "Drink" ? 0.75 : RADIUS[(size && CONTAINERS[size]) || "plate"];
                 extent = radius * 2 + 0.6;
             } else {
                 extent = Math.max(cols, rows * 0.85) * CELL;
