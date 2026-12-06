@@ -534,5 +534,30 @@
     "pause": "Pausar la rotación automática",
     "playButton": "Reproducir",
     "pauseButton": "Pausar"
+  },
+  "menuTypes": {
+    "ENTREE": "Plato fuerte",
+    "SIDE": "Acompañamiento",
+    "APPETIZER": "Aperitivo",
+    "DRINK": "Bebida"
+  },
+  "addItem": {
+    "title": "Agregar artículo al menú",
+    "description": "Crea un nuevo artículo del menú y elige los ingredientes que lo componen",
+    "name": "Nombre",
+    "type": "Tipo",
+    "premiumCharge": "Cargo premium ($)",
+    "ingredients": "Ingredientes",
+    "ingredientsHint_one": "{{count}} ingrediente seleccionado. Cada cantidad es por porción.",
+    "ingredientsHint_other": "{{count}} ingredientes seleccionados. Cada cantidad es por porción.",
+    "quantityFor": "Cantidad de {{name}} por porción, en {{unit}}",
+    "noIngredients": "No hay ingredientes disponibles.",
+    "submit": "Agregar artículo",
+    "submitting": "Agregando...",
+    "created": "Se agregó {{name}} al menú.",
+    "needIngredient": "Selecciona al menos un ingrediente.",
+    "invalidQuantity": "Las cantidades de los ingredientes deben ser mayores que 0.",
+    "ingredientsLoadFailed": "No se pudieron cargar los ingredientes",
+    "saveFailed": "No se pudo agregar el artículo del menú"
   }
 }

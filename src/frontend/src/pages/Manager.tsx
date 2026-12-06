@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
+import { AddMenuItemForm } from "../components/AddMenuItemForm";
 import { ManagerReports } from "../components/ManagerReports";
 import { CollapsibleCard } from "../components/CollapsibleCard";
 import { Button } from "../components/ui/button";
@@ -234,126 +235,135 @@ function Manager() {
         headingLevel="h2"
         defaultOpen
       >
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-          <CollapsibleCard
-            title={t("manager.pricesTitle")}
-            description={t("manager.pricesDescription")}
-            headingLevel="h3"
-            defaultOpen
-          >
-          {menuItems.length > 0 ? (
-            <ul className="grid gap-2">
-              {menuItems.map((menuItem) => (
-                <li
-                  key={menuItem.menuItemId}
-                  className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3"
-                >
-                  <label
-                    htmlFor={`price-${menuItem.menuItemId}`}
-                    className="min-w-0 flex-1 truncate text-base font-medium text-foreground"
-                  >
-                    {itemName(menuItem.menuItemName)}
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-medium text-muted-foreground" aria-hidden="true">
-                      $
-                    </span>
-                    <input
-                      id={`price-${menuItem.menuItemId}`}
-                      className="h-10 w-24 rounded-lg border border-input bg-background px-2.5 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={prices[menuItem.menuItemId] ?? ""}
-                      onChange={(event) =>
-                        handlePriceChange(menuItem.menuItemId, event.target.value)
-                      }
-                      aria-label={t("manager.priceInputLabel", { name: itemName(menuItem.menuItemName) })}
-                    />
-                  </div>
-                  <Button
-                    size="sm"
-                    aria-label={t("manager.savePriceFor", { name: itemName(menuItem.menuItemName) })}
-                    onClick={() => handleSavePrice(menuItem)}
-                  >
-                    {t("manager.save")}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="py-8 text-center text-base text-muted-foreground">
-              {t("manager.noMenuItems")}
-            </p>
-          )}
-          </CollapsibleCard>
-
-          <CollapsibleCard
-            title={t("manager.historyTitle")}
-            description={t("manager.historyDescription")}
-            headingLevel="h3"
-            defaultOpen
-          >
-          <div>
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <label htmlFor="order-count" className="text-sm font-medium text-foreground">
-                {t("manager.orderCount")}
-              </label>
-              <input
-                id="order-count"
-                className="h-10 w-20 rounded-lg border border-input bg-background px-2.5 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                type="number"
-                min="1"
-                value={orderCount}
-                onChange={(event) => setOrderCount(Math.max(1, Number(event.target.value)))}
-              />
-              <Button className="ml-auto" variant="secondary" size="sm" onClick={fetchOrders}>
-                {t("manager.refreshOrders")}
-              </Button>
-            </div>
-
-            {orders.length > 0 ? (
+        <div className="grid gap-4">
+          <AddMenuItemForm
+            onCreated={(name) => {
+              setError(null);
+              setStatusMessage(t("addItem.created", { name }));
+              void fetchMenuItems();
+            }}
+          />
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+            <CollapsibleCard
+              title={t("manager.pricesTitle")}
+              description={t("manager.pricesDescription")}
+              headingLevel="h3"
+              defaultOpen
+            >
+            {menuItems.length > 0 ? (
               <ul className="grid gap-2">
-                {orders.map((order) => {
-                  const createdAt = formatOrderDateTime(order.createdAt);
-                  return (
-                    <li
-                      key={order.orderId}
-                      className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[auto_1fr_auto] sm:items-center"
+                {menuItems.map((menuItem) => (
+                  <li
+                    key={menuItem.menuItemId}
+                    className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3"
+                  >
+                    <label
+                      htmlFor={`price-${menuItem.menuItemId}`}
+                      className="min-w-0 flex-1 truncate text-base font-medium text-foreground"
                     >
-                      <div>
-                        <h4 className="text-base font-semibold text-foreground">
-                          {t("manager.orderNumber", { id: order.orderId })}
-                        </h4>
-                        <time
-                          dateTime={createdAt.dateTime}
-                          className="text-sm text-muted-foreground"
-                        >
-                          {createdAt.label}
-                        </time>
-                      </div>
-                      <div>
-                        <p className="text-base capitalize text-foreground">
-                          {t(`orderStatus.${order.orderStatus.toLowerCase()}`, { defaultValue: order.orderStatus })}
-                        </p>
-                        <p className="text-sm capitalize text-muted-foreground">
-                          {formatPaymentMethod(order, t)}
-                        </p>
-                      </div>
-                      <p className="text-base font-semibold text-foreground sm:text-right">
-                        {price(order.orderTotal)}
-                      </p>
-                    </li>
-                  );
-                })}
+                      {itemName(menuItem.menuItemName)}
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-medium text-muted-foreground" aria-hidden="true">
+                        $
+                      </span>
+                      <input
+                        id={`price-${menuItem.menuItemId}`}
+                        className="h-10 w-24 rounded-lg border border-input bg-background px-2.5 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={prices[menuItem.menuItemId] ?? ""}
+                        onChange={(event) =>
+                          handlePriceChange(menuItem.menuItemId, event.target.value)
+                        }
+                        aria-label={t("manager.priceInputLabel", { name: itemName(menuItem.menuItemName) })}
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      aria-label={t("manager.savePriceFor", { name: itemName(menuItem.menuItemName) })}
+                      onClick={() => handleSavePrice(menuItem)}
+                    >
+                      {t("manager.save")}
+                    </Button>
+                  </li>
+                ))}
               </ul>
             ) : (
               <p className="py-8 text-center text-base text-muted-foreground">
-                {t("manager.noOrders")}
+                {t("manager.noMenuItems")}
               </p>
             )}
+            </CollapsibleCard>
+
+            <CollapsibleCard
+              title={t("manager.historyTitle")}
+              description={t("manager.historyDescription")}
+              headingLevel="h3"
+              defaultOpen
+            >
+            <div>
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <label htmlFor="order-count" className="text-sm font-medium text-foreground">
+                  {t("manager.orderCount")}
+                </label>
+                <input
+                  id="order-count"
+                  className="h-10 w-20 rounded-lg border border-input bg-background px-2.5 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  type="number"
+                  min="1"
+                  value={orderCount}
+                  onChange={(event) => setOrderCount(Math.max(1, Number(event.target.value)))}
+                />
+                <Button className="ml-auto" variant="secondary" size="sm" onClick={fetchOrders}>
+                  {t("manager.refreshOrders")}
+                </Button>
+              </div>
+
+              {orders.length > 0 ? (
+                <ul className="grid gap-2">
+                  {orders.map((order) => {
+                    const createdAt = formatOrderDateTime(order.createdAt);
+                    return (
+                      <li
+                        key={order.orderId}
+                        className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[auto_1fr_auto] sm:items-center"
+                      >
+                        <div>
+                          <h4 className="text-base font-semibold text-foreground">
+                            {t("manager.orderNumber", { id: order.orderId })}
+                          </h4>
+                          <time
+                            dateTime={createdAt.dateTime}
+                            className="text-sm text-muted-foreground"
+                          >
+                            {createdAt.label}
+                          </time>
+                        </div>
+                        <div>
+                          <p className="text-base capitalize text-foreground">
+                            {t(`orderStatus.${order.orderStatus.toLowerCase()}`, { defaultValue: order.orderStatus })}
+                          </p>
+                          <p className="text-sm capitalize text-muted-foreground">
+                            {formatPaymentMethod(order, t)}
+                          </p>
+                        </div>
+                        <p className="text-base font-semibold text-foreground sm:text-right">
+                          {price(order.orderTotal)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="py-8 text-center text-base text-muted-foreground">
+                  {t("manager.noOrders")}
+                </p>
+              )}
+            </div>
+            </CollapsibleCard>
           </div>
-          </CollapsibleCard>
         </div>
       </CollapsibleCard>
     </main>

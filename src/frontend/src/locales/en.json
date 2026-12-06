@@ -462,5 +462,30 @@
     "pause": "Pause automatic preview rotation",
     "playButton": "Play",
     "pauseButton": "Pause"
+  },
+  "menuTypes": {
+    "ENTREE": "Entree",
+    "SIDE": "Side",
+    "APPETIZER": "Appetizer",
+    "DRINK": "Drink"
+  },
+  "addItem": {
+    "title": "Add Menu Item",
+    "description": "Create a new menu item and choose the ingredients it is made of",
+    "name": "Name",
+    "type": "Type",
+    "premiumCharge": "Premium charge ($)",
+    "ingredients": "Ingredients",
+    "ingredientsHint_one": "{{count}} ingredient selected. Each quantity is used per serving.",
+    "ingredientsHint_other": "{{count}} ingredients selected. Each quantity is used per serving.",
+    "quantityFor": "Quantity of {{name}} per serving, in {{unit}}",
+    "noIngredients": "No ingredients available.",
+    "submit": "Add menu item",
+    "submitting": "Adding...",
+    "created": "Added {{name}} to the menu.",
+    "needIngredient": "Select at least one ingredient.",
+    "invalidQuantity": "Ingredient quantities must be greater than 0.",
+    "ingredientsLoadFailed": "Failed to load ingredients",
+    "saveFailed": "Failed to add the menu item"
   }
 }
