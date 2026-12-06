@@ -26,14 +26,15 @@ public class MenuRepository {
         try (Connection conn = pool.getConnection()) {
             PreparedStatement stmt = conn.prepareStatement(
                     "INSERT INTO menu_items (menu_item_name, premium_charge, active, menu_item_type, premium_reward_cost) "
-                            + "VALUES (?, COALESCE(?, 0), COALESCE(?, TRUE), ?::menu_item_type, COALESCE(?, 0)) "
+                            + "VALUES (?, COALESCE(?, 0), COALESCE(?, TRUE), ?::menu_item_type, "
+                            + "ROUND(COALESCE(?, 0) * 10)::int) "
                             + "RETURNING " + COLUMNS);
             stmt.setString(1, menuItem.menuItemName());
             stmt.setObject(2, menuItem.premiumCharge(), Types.DOUBLE);
             stmt.setObject(3, menuItem.isActive(), Types.BOOLEAN);
             MenuItemType type = menuItem.menuItemType();
             stmt.setString(4, type == null ? null : type.dbValue());
-            stmt.setObject(5, menuItem.premiumRewardCost(), Types.INTEGER);
+            stmt.setObject(5, menuItem.premiumCharge(), Types.DOUBLE);
             return query(stmt).get(0);
         }
     }
@@ -63,14 +64,14 @@ public class MenuRepository {
                             + "premium_charge = COALESCE(?, premium_charge), "
                             + "active = COALESCE(?, active), "
                             + "menu_item_type = COALESCE(?::menu_item_type, menu_item_type), "
-                            + "premium_reward_cost = COALESCE(?, premium_reward_cost) "
+                            + "premium_reward_cost = ROUND(COALESCE(?, premium_charge) * 10)::int "
                             + "WHERE menu_item_id = ?");
             stmt.setString(1, menuItem.menuItemName());
             stmt.setObject(2, menuItem.premiumCharge(), Types.DOUBLE);
             stmt.setObject(3, menuItem.isActive(), Types.BOOLEAN);
             MenuItemType type = menuItem.menuItemType();
             stmt.setString(4, type == null ? null : type.dbValue());
-            stmt.setObject(5, menuItem.premiumRewardCost(), Types.INTEGER);
+            stmt.setObject(5, menuItem.premiumCharge(), Types.DOUBLE);
             stmt.setInt(6, id);
             return stmt.executeUpdate() > 0;
         }

@@ -17,7 +17,7 @@ Team 8's website project for Panda Express targeted towards the public. Using ou
 | Arnav | Back-end Lead |
 
 ## Novel Feature
-**What it is:** Our novel feature will be a rewards system for the user that allows them to get rewards based on their purchases. It will be somewhere along the lines of every $10 spent, the system will give them $1 back.
+**What it is:** Customers earn 1 point per dollar spent, rounding up to the next dollar. Every 10 points provide a $1 discount on menu items.
 
 **Motivation:** It serves both the user and the manager because it allows users who buy from our store more often to get what they need
 
@@ -107,6 +107,8 @@ On Windows, check your setup with `java -version` and `mvn -version`. If `mvn` i
 A successful start prints Javalin's startup output. If the database connection fails, the app prints `Error connecting to database: ...` and exits.
 
 ## Deploying to Render
+Before deploying the rewards update to an existing database, run `src/backend/scripts/rewards_points_v2.sql` once. It resets existing rewards balances, updates redemption costs, and sets the A la carte price used by order checkout. Do not rerun it after customers start earning new points.
+
 **Backend:** New > Web Service, Language **Docker**, Root Directory `src/backend` (it contains the `Dockerfile`). In Environment, set `DB_URL` (add `?sslmode=require` if the database requires SSL), `DB_USER`, `DB_PASSWORD`, and `CORS_ORIGINS` set to the frontend's `https://….onrender.com` URL. Render supplies `PORT`.
 
 **Frontend:** New > Static Site, Root Directory `src/frontend`, Build Command `npm install && npm run build`, Publish Directory `dist`. Set the environment variable `VITE_API_URL` to the backend's `https://….onrender.com` URL. Under Redirects/Rewrites, add a rewrite from `/*` to `/index.html` so routes like `/cashier` work on refresh.

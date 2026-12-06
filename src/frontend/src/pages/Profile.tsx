@@ -30,8 +30,7 @@ const HOME: Record<string, string> = {
   customer: "/customer",
 };
 
-// Combos cost 90 points per dollar of menu price
-const POINTS_PER_DOLLAR_REDEEMED = 90;
+const POINTS_PER_DOLLAR_REDEEMED = 10;
 
 const inputClass =
   "min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -199,11 +198,13 @@ function Profile() {
                     <Gift className="size-5" aria-hidden="true" />
                     Rewards
                   </CardTitle>
-                  <CardDescription>Earn 10 points for every $1 you spend.</CardDescription>
+                  <CardDescription>
+                    Earn 1 point per dollar spent, rounded up. 10 points give you $1 off a menu item.
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground">Points balance</p>
+                    <p className="text-sm font-medium text-muted-foreground">Points available</p>
                     <p className="mt-1 text-2xl font-bold text-foreground">
                       {points.toLocaleString()}
                     </p>

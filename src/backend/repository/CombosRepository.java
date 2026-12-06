@@ -52,10 +52,10 @@ public class CombosRepository {
         try (Connection conn = pool.getConnection();
              PreparedStatement stmt = conn.prepareStatement(
                      "UPDATE combos SET combo_price = COALESCE(?, combo_price), "
-                             + "rewards_cost = COALESCE(?, rewards_cost) "
+                             + "rewards_cost = ROUND(COALESCE(?, combo_price) * 10)::int "
                              + "WHERE combo_id = ? RETURNING " + COLUMNS)) {
             stmt.setObject(1, request.comboPrice(), Types.DOUBLE);
-            stmt.setObject(2, request.rewardsCost(), Types.INTEGER);
+            stmt.setObject(2, request.comboPrice(), Types.DOUBLE);
             stmt.setInt(3, id);
             ResultSet rs = stmt.executeQuery();
             return rs.next() ? toCombo(rs) : null;

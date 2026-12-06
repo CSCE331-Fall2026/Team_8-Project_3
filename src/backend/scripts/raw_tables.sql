@@ -1,6 +1,6 @@
 INSERT INTO menu_items (menu_item_id, menu_item_name, premium_charge, menu_item_type, premium_reward_cost) VALUES
 (1, 'The Original Orange Chicken', 0.0, 'entree', 0),
-(2, 'Honey Walnut Shrimp (Premium)', 2.5, 'entree', 225),
+(2, 'Honey Walnut Shrimp (Premium)', 2.5, 'entree', 25),
 (3, 'Beijing Beef', 0.0, 'entree', 0),
 (4, 'Broccoli Beef', 0.0, 'entree', 0),
 (5, 'Grilled Teriyaki Chicken', 0.0, 'entree', 0),
@@ -10,7 +10,7 @@ INSERT INTO menu_items (menu_item_id, menu_item_name, premium_charge, menu_item_
 (9, 'Mushroom Chicken', 0.0, 'entree', 0),
 (10, 'String Bean Chicken Breast', 0.0, 'entree', 0),
 (11, 'SweetFire Chicken Breast', 0.0, 'entree', 0),
-(12, 'Black Pepper Sirloin Steak (Premium)', 2.5, 'entree', 225),
+(12, 'Black Pepper Sirloin Steak (Premium)', 2.5, 'entree', 25),
 (13, 'Chow Mein', 0.0, 'side', 0),
 (14, 'Fried Rice', 0.0, 'side', 0),
 (15, 'Super Greens', 0.0, 'side', 0),
@@ -155,13 +155,13 @@ INSERT INTO menu_item_details (menu_item_detail_id, menu_item_id, ingredient_id,
 (90, 23, 35, 1);
 
 INSERT INTO combos (combo_id, combo_name, combo_price, rewards_cost) VALUES
-(1, 'Bowl', 8.99, 809),
-(2, 'Plate', 10.99, 989),
-(3, 'Bigger Plate', 12.99, 1169),
-(4, 'A la carte', 0.0, 0),
-(5, 'Drink', 2.50, 225),
-(6, 'Bowl Combo', 11.99, 1079),
-(7, 'Plate Combo', 13.99, 1259),
-(8, 'Bigger Plate Combo', 14.99, 1349);
+(1, 'Bowl', 8.99, 90),
+(2, 'Plate', 10.99, 110),
+(3, 'Bigger Plate', 12.99, 130),
+(4, 'A la carte', 4.99, 50),
+(5, 'Drink', 2.50, 25),
+(6, 'Bowl Combo', 11.99, 120),
+(7, 'Plate Combo', 13.99, 140),
+(8, 'Bigger Plate Combo', 14.99, 150);
 
 

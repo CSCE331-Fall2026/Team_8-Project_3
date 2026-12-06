@@ -1,6 +1,6 @@
 import random
 from datetime import datetime, timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from pathlib import Path
 
 random.seed(42)
@@ -135,13 +135,13 @@ COMBO_ELIGIBLE = {
 
 
 def points_for_price(price) -> int:
-    """90 points per dollar, so $10 of food costs the points earned on $90 of cash."""
-    return int((Decimal(str(price)) * 90).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    """Ten points redeem for one dollar of menu price."""
+    return int((Decimal(str(price)) * 10).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def points_earned(cash_total) -> int:
-    """10 points per dollar paid in cash."""
-    return int((Decimal(str(cash_total)) * 10).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    """Award one point for each dollar spent, rounding up."""
+    return int(Decimal(str(cash_total)).quantize(Decimal("1"), rounding=ROUND_CEILING))
 
 
 def iso_timestamp(value: datetime) -> str:

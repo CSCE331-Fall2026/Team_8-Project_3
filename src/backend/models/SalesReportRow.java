@@ -1,7 +1,7 @@
 package models;
 
 public record SalesReportRow(
-        String comboName,
+        String categoryName,
         Integer quantitySold) {
 
 }
