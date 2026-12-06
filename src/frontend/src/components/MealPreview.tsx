@@ -82,6 +82,13 @@ type Piece = {
     landed: boolean;
 };
 
+type PourEffect = {
+    stream: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshPhysicalMaterial>;
+    liquid: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshPhysicalMaterial>;
+    baseY: number;
+    reduced: boolean;
+};
+
 type ItemNode = {
     group: THREE.Group;
     pieces: Piece[];
@@ -90,6 +97,7 @@ type ItemNode = {
     offset: THREE.Vector3;
     born: number;
     removeAt: number;
+    pourEffect: PourEffect | null;
 };
 
 type MealNode = {
@@ -632,13 +640,65 @@ function createItem(item: PreviewItem, region: Region, container: Container, ass
         meshes.push(mesh);
         group.add(mesh);
     }
-    return { group, pieces, meshes, origin: regionCenter(region), offset: new THREE.Vector3(), born: now, removeAt: -1 };
+    let pourEffect: PourEffect | null = null;
+    if (item.type === "DRINK" && specs.length > 0) {
+        const cup = specs[0].position;
+        const streamMaterial = new THREE.MeshPhysicalMaterial({
+            color: "#7a3518",
+            roughness: 0.16,
+            clearcoat: 0.8,
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false,
+        });
+        const stream = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.018, 0.03, 0.48, 12),
+            streamMaterial,
+        );
+        stream.position.set(cup.x, cup.y + 0.79, cup.z);
+        stream.visible = false;
+        stream.castShadow = false;
+        group.add(stream);
+
+        const liquidMaterial = new THREE.MeshPhysicalMaterial({
+            color: "#85340f",
+            roughness: 0.2,
+            clearcoat: 0.65,
+        });
+        const liquid = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.135, 0.135, 0.012, 32),
+            liquidMaterial,
+        );
+        liquid.position.set(cup.x, cup.y + 0.1, cup.z);
+        liquid.castShadow = false;
+        group.add(liquid);
+        pourEffect = { stream, liquid, baseY: cup.y, reduced };
+    }
+    return {
+        group,
+        pieces,
+        meshes,
+        origin: regionCenter(region),
+        offset: new THREE.Vector3(),
+        born: now,
+        removeAt: -1,
+        pourEffect,
+    };
 }
 
 // Positions come straight from elapsed time, so a throttled tab never leaves pieces hanging mid-air
 function updateItem(node: ItemNode, dt: number, now: number) {
     node.group.position.lerp(node.offset, 1 - Math.exp(-dt * 8));
     const age = now - node.born;
+    if (node.pourEffect) {
+        const { stream, liquid, baseY, reduced } = node.pourEffect;
+        const progress = reduced ? 1 : THREE.MathUtils.clamp((age - 0.3) / 1.1, 0, 1);
+        liquid.position.y = baseY + THREE.MathUtils.lerp(0.1, 0.46, progress);
+        stream.visible = !reduced && age >= 0.3 && age < 1.5;
+        if (stream.visible) {
+            stream.material.opacity = 0.66 + Math.sin(age * 24) * 0.1;
+        }
+    }
     const dirty = new Set<THREE.InstancedMesh>();
     for (const piece of node.pieces) {
         if (piece.landed) continue;
@@ -670,6 +730,12 @@ function updateItem(node: ItemNode, dt: number, now: number) {
 
 function disposeItem(node: ItemNode) {
     node.meshes.forEach((mesh) => mesh.dispose());
+    if (node.pourEffect) {
+        node.pourEffect.stream.geometry.dispose();
+        node.pourEffect.stream.material.dispose();
+        node.pourEffect.liquid.geometry.dispose();
+        node.pourEffect.liquid.material.dispose();
+    }
 }
 
 // Fades out a removed node; returns false once it is fully gone
