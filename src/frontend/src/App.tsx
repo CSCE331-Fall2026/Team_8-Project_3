@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link, Routes, Route, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Toaster } from "./components/ui/toast";
 import UserLayout from "./components/UserLayout";
 import RequireRole from "./components/RequireRole";
@@ -10,35 +11,40 @@ import Login from "./pages/Login";
 import Manager from "./pages/Manager";
 import Profile from "./pages/Profile";
 
+// Keys under app.pages for each route's browser tab title
 const PAGE_TITLES: Record<string, string> = {
-  "/": "Sign In | Panda Express POS",
-  "/customer": "Customer Order | Panda Express POS",
-  "/cashier": "Cashier Register | Panda Express POS",
-  "/staff": "Kitchen Inventory | Panda Express POS",
-  "/manager": "Manager Dashboard | Panda Express POS",
-  "/profile": "My Profile | Panda Express POS",
+  "/": "signIn",
+  "/customer": "customer",
+  "/cashier": "cashier",
+  "/staff": "kitchen",
+  "/manager": "manager",
+  "/profile": "profile",
 };
 
 function RouteTitleManager() {
   const { pathname } = useLocation();
+  const { t } = useTranslation();
 
+  // t changes with the language, so the tab title updates when the language does
   useEffect(() => {
-    document.title = PAGE_TITLES[pathname] ?? "Page Not Found | Panda Express POS";
-  }, [pathname]);
+    const page = t(`app.pages.${PAGE_TITLES[pathname] ?? "notFound"}`);
+    document.title = t("app.titleSuffix", { page });
+  }, [pathname, t]);
 
   return null;
 }
 
 function NotFound() {
+  const { t } = useTranslation();
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto max-w-xl p-6 space-y-4">
-      <h1 className="text-2xl font-bold">404 – Page not found</h1>
+      <h1 className="text-2xl font-bold">{t("app.notFoundHeading")}</h1>
       <p className="text-base text-muted-foreground">
-        The page you requested does not exist or may have moved.
+        {t("app.notFoundBody")}
       </p>
       <p>
         <Link to="/" className="text-base font-medium text-foreground">
-          Return to sign in
+          {t("app.returnToSignIn")}
         </Link>
       </p>
     </main>

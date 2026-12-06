@@ -4,23 +4,45 @@ import {
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
 } from "firebase/auth";
+import { FirebaseError } from "firebase/app";
 import { AlertCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { auth } from "../lib/firebase";
 import { API_URL } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { homeForRole } from "../components/RequireRole";
+import { LanguageSwitcher } from "../components/LanguageSwitcher";
 
 type Mode = "signin" | "register";
 
-const ROLES = [
-    { value: "customer", label: "Customer" },
-    { value: "cashier", label: "Cashier" },
-    { value: "kitchen", label: "Kitchen" },
-    { value: "manager", label: "Manager" },
-];
+const ROLES = ["customer", "cashier", "kitchen", "manager"] as const;
 
 const fieldClass =
     "mt-1 w-full min-h-11 rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+const FIREBASE_ERRORS = {
+    "auth/invalid-credential": "errors.invalidCredential",
+    "auth/wrong-password": "errors.invalidCredential",
+    "auth/user-not-found": "errors.invalidCredential",
+    "auth/email-already-in-use": "errors.emailInUse",
+    "auth/invalid-email": "errors.invalidEmail",
+    "auth/weak-password": "errors.weakPassword",
+    "auth/too-many-requests": "errors.tooManyRequests",
+    "auth/network-request-failed": "errors.network",
+} as const;
+
+// Firebase errors are translated by code. Backend messages are shown as-is.
+function describeError(err: unknown, t: TFunction) {
+    if (err instanceof FirebaseError) {
+        const key = FIREBASE_ERRORS[err.code as keyof typeof FIREBASE_ERRORS];
+        return key ? t(key) : t("errors.generic");
+    }
+    if (err instanceof Error && err.message) {
+        return err.message;
+    }
+    return t("errors.generic");
+}
 
 // Calls the backend with the signed-in user's token
 async function backend(path: string, init: RequestInit = {}) {
@@ -35,6 +57,7 @@ async function backend(path: string, init: RequestInit = {}) {
 }
 
 export default function Login() {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const { user, role, loading, refresh } = useAuth();
     const [mode, setMode] = useState<Mode>("signin");
@@ -43,7 +66,7 @@ export default function Login() {
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
     const [phoneNumber, setPhoneNumber] = useState("");
-    const [error, setError] = useState("");
+    const [error, setError] = useState<unknown>(null);
     const [busy, setBusy] = useState(false);
     const [userRole, setUserRole] = useState("customer");
 
@@ -57,7 +80,7 @@ export default function Login() {
 
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
-        setError("");
+        setError(null);
         setBusy(true);
         try {
             if (showProfile) {
@@ -78,7 +101,7 @@ export default function Login() {
                 await createUserWithEmailAndPassword(auth, email, password);
             }
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Something went wrong");
+            setError(err);
         } finally {
             setBusy(false);
         }
@@ -88,23 +111,28 @@ export default function Login() {
         return (
             <main id="main-content" tabIndex={-1} className="min-h-screen flex items-center justify-center p-6">
                 <p role="status" aria-live="polite" className="text-base text-muted-foreground">
-                    Loading your account...
+                    {t("login.loading")}
                 </p>
             </main>
         );
     }
 
+    const errorText = error ? describeError(error, t) : "";
+
     const headingText = showProfile
-        ? "Finish your profile"
+        ? t("login.headingProfile")
         : mode === "signin"
-          ? "Sign in"
-          : "Create account";
+          ? t("login.headingSignin")
+          : t("login.headingRegister");
 
     return (
         <div className="min-h-screen bg-background">
             <a href="#main-content" className="skip-link">
-                Skip to main content
+                {t("common.skipToContent")}
             </a>
+            <div className="fixed top-4 right-4 z-10">
+                <LanguageSwitcher />
+            </div>
             <main
                 id="main-content"
                 tabIndex={-1}
@@ -124,10 +152,10 @@ export default function Login() {
                         </h1>
                         <p className="text-sm text-muted-foreground">
                             {showProfile
-                                ? "Tell us your name and role to finish setting up your account."
+                                ? t("login.subtitleProfile")
                                 : mode === "signin"
-                                  ? "Enter your email and password to continue."
-                                  : "Create a new account with an email and password."}
+                                  ? t("login.subtitleSignin")
+                                  : t("login.subtitleRegister")}
                         </p>
                     </div>
 
@@ -138,7 +166,7 @@ export default function Login() {
                                     htmlFor="login-email"
                                     className="block text-sm font-medium text-foreground"
                                 >
-                                    Email address
+                                    {t("login.email")}
                                 </label>
                                 <input
                                     id="login-email"
@@ -147,8 +175,8 @@ export default function Login() {
                                     autoComplete="email"
                                     value={email}
                                     required
-                                    aria-invalid={Boolean(error)}
-                                    aria-describedby={error ? "login-error" : undefined}
+                                    aria-invalid={Boolean(errorText)}
+                                    aria-describedby={errorText ? "login-error" : undefined}
                                     onChange={(e) => setEmail(e.target.value)}
                                 />
                             </div>
@@ -157,7 +185,7 @@ export default function Login() {
                                     htmlFor="login-password"
                                     className="block text-sm font-medium text-foreground"
                                 >
-                                    Password
+                                    {t("login.password")}
                                 </label>
                                 <input
                                     id="login-password"
@@ -169,11 +197,11 @@ export default function Login() {
                                     value={password}
                                     required
                                     minLength={6}
-                                    aria-invalid={Boolean(error)}
+                                    aria-invalid={Boolean(errorText)}
                                     aria-describedby={
                                         [
                                             mode === "register" ? "password-hint" : null,
-                                            error ? "login-error" : null,
+                                            errorText ? "login-error" : null,
                                         ]
                                             .filter(Boolean)
                                             .join(" ") || undefined
@@ -182,7 +210,7 @@ export default function Login() {
                                 />
                                 {mode === "register" && (
                                     <p id="password-hint" className="mt-1 text-sm text-muted-foreground">
-                                        Must be at least 6 characters.
+                                        {t("login.passwordHint")}
                                     </p>
                                 )}
                             </div>
@@ -196,7 +224,7 @@ export default function Login() {
                                     htmlFor="profile-first-name"
                                     className="block text-sm font-medium text-foreground"
                                 >
-                                    First name
+                                    {t("login.firstName")}
                                 </label>
                                 <input
                                     id="profile-first-name"
@@ -212,7 +240,7 @@ export default function Login() {
                                     htmlFor="profile-last-name"
                                     className="block text-sm font-medium text-foreground"
                                 >
-                                    Last name
+                                    {t("login.lastName")}
                                 </label>
                                 <input
                                     id="profile-last-name"
@@ -228,7 +256,7 @@ export default function Login() {
                                     htmlFor="profile-phone"
                                     className="block text-sm font-medium text-foreground"
                                 >
-                                    Phone number (optional)
+                                    {t("login.phoneOptional")}
                                 </label>
                                 <input
                                     id="profile-phone"
@@ -244,7 +272,7 @@ export default function Login() {
                                     htmlFor="profile-role"
                                     className="block text-sm font-medium text-foreground"
                                 >
-                                    Account role
+                                    {t("login.accountRole")}
                                 </label>
                                 <select
                                     id="profile-role"
@@ -253,8 +281,8 @@ export default function Login() {
                                     onChange={(e) => setUserRole(e.target.value)}
                                 >
                                     {ROLES.map((r) => (
-                                        <option key={r.value} value={r.value}>
-                                            {r.label}
+                                        <option key={r} value={r}>
+                                            {t(`roles.${r}`)}
                                         </option>
                                     ))}
                                 </select>
@@ -262,7 +290,7 @@ export default function Login() {
                         </>
                     )}
 
-                    {error && (
+                    {errorText && (
                         <div
                             id="login-error"
                             role="alert"
@@ -270,7 +298,7 @@ export default function Login() {
                             className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
                         >
                             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                            <span>Error: {error}</span>
+                            <span>{t("errors.prefix", { message: errorText })}</span>
                         </div>
                     )}
 
@@ -280,12 +308,12 @@ export default function Login() {
                         disabled={busy}
                     >
                         {busy
-                            ? "Please wait..."
+                            ? t("login.submitWait")
                             : showProfile
-                              ? "Save and continue"
+                              ? t("login.submitProfile")
                               : mode === "signin"
-                                ? "Sign in"
-                                : "Create account"}
+                                ? t("login.submitSignin")
+                                : t("login.submitRegister")}
                     </button>
 
                     {!showProfile && (
@@ -293,13 +321,13 @@ export default function Login() {
                             type="button"
                             className="w-full min-h-11 rounded-lg px-3 py-2 text-base font-medium text-foreground underline underline-offset-4 decoration-2 hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             onClick={() => {
-                                setError("");
+                                setError(null);
                                 setMode(mode === "signin" ? "register" : "signin");
                             }}
                         >
                             {mode === "signin"
-                                ? "New here? Create an account"
-                                : "Have an account? Sign in"}
+                                ? t("login.switchToRegister")
+                                : t("login.switchToSignin")}
                         </button>
                     )}
                 </form>

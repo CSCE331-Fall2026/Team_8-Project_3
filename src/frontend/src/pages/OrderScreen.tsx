@@ -11,21 +11,19 @@ import {
 import { AlertCircle, Check, ChevronLeft, Minus, Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { toast } from "../components/ui/toast";
+import { useTranslation } from "react-i18next";
 import type { PreviewMeal } from "../components/MealPreview";
 import { apiFetch } from "../lib/api";
 import { itemColor } from "../lib/foodColors";
+import { useMenuText } from "../lib/useMenuText";
+import i18n from "../lib/i18n";
 import { isEditableTarget } from "../lib/shortcuts";
 import type { DevRole } from "../lib/firebase";
 
 const MealPreview = lazy(() => import("../components/MealPreview"));
 
-const SIZES: { label: string; detail: string }[] = [
-    { label: "Bowl", detail: "1 side, 1 entree" },
-    { label: "Plate", detail: "1 side, 2 entrees" },
-    { label: "Bigger Plate", detail: "1 side, 3 entrees" },
-    { label: "Single Item", detail: "One entree, side or appetizer" },
-    { label: "Drink", detail: "Drinks only" },
-];
+// Meal sizes are also the keys for prices and combo ids, so they stay in English; useMenuText translates them for display
+const SIZES = ["Bowl", "Plate", "Bigger Plate", "Single Item", "Drink"];
 
 // Fallback prices, used only until /combos loads (server prices win)
 const PRICES: Record<string, number> = {
@@ -67,14 +65,6 @@ const errorMessage = async (res: Response, fallback: string) => {
 
 type Step = "size" | "side" | "entrees" | "items" | "review";
 
-const STEP_LABELS: Record<Step, string> = {
-    size: "Size",
-    side: "Side",
-    entrees: "Entrees",
-    items: "Items",
-    review: "Review",
-};
-
 const stepsFor = (mode: string | null): Step[] =>
     mode && !CAPACITY[mode]
         ? ["size", "items", "review"]
@@ -113,11 +103,11 @@ const inputClass =
 const premiumPoints = (item: MenuItem) => Math.round(item.premiumCharge * 10);
 
 // "Orange Chicken, Orange Chicken, Broccoli" -> "2× Orange Chicken, Broccoli"
-const summarize = (names: string[]) => {
+const summarize = (names: string[], itemName: (name: string) => string) => {
     const counts = new Map<string, number>();
     for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
     return [...counts]
-        .map(([name, count]) => (count > 1 ? `${count}× ${name}` : name))
+        .map(([name, count]) => (count > 1 ? `${count}× ${itemName(name)}` : itemName(name)))
         .join(", ");
 };
 
@@ -134,6 +124,8 @@ function Chip({
     shortcutNumber?: number;
     onClick: () => void;
 }) {
+    const { t } = useTranslation();
+    const { price, points, itemName } = useMenuText();
     return (
         <button
             type="button"
@@ -152,12 +144,12 @@ function Chip({
                 style={{ backgroundColor: itemColor(item.menuItemName, item.menuItemType) }}
             />
             <span className="min-w-0 flex-1 leading-snug">
-                {item.menuItemName}
+                {itemName(item.menuItemName)}
                 {item.premiumCharge > 0 && (
                     <span
                         className={`block text-sm font-normal ${selected ? "text-primary-foreground" : "text-muted-foreground"}`}
                     >
-                        +${item.premiumCharge.toFixed(2)} · +{premiumPoints(item)} pts
+                        {t("order.premiumLine", { price: price(item.premiumCharge), points: points(premiumPoints(item)) })}
                     </span>
                 )}
             </span>
@@ -193,6 +185,8 @@ function CountChip({
     onAdd: () => void;
     onRemove: () => void;
 }) {
+    const { t } = useTranslation();
+    const { price, points, itemName } = useMenuText();
     const selected = count > 0;
     return (
         <div
@@ -208,8 +202,8 @@ function CountChip({
                 onClick={onAdd}
                 aria-label={
                     selected
-                        ? `Add another ${item.menuItemName} (${count} currently selected)`
-                        : `Add ${item.menuItemName}`
+                        ? t("order.addAnother", { name: itemName(item.menuItemName), count })
+                        : t("order.add", { name: itemName(item.menuItemName) })
                 }
                 className="flex min-h-14 min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-xl px-4 py-3 text-left text-base active:scale-[0.98] disabled:pointer-events-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
@@ -219,12 +213,12 @@ function CountChip({
                     style={{ backgroundColor: itemColor(item.menuItemName, item.menuItemType) }}
                 />
                 <span className="min-w-0 flex-1 leading-snug">
-                    {item.menuItemName}
+                    {itemName(item.menuItemName)}
                     {item.premiumCharge > 0 && (
                         <span
                             className={`block text-sm font-normal ${selected ? "text-primary-foreground" : "text-muted-foreground"}`}
                         >
-                            +${item.premiumCharge.toFixed(2)} · +{premiumPoints(item)} pts
+                            {t("order.premiumLine", { price: price(item.premiumCharge), points: points(premiumPoints(item)) })}
                         </span>
                     )}
                 </span>
@@ -247,7 +241,7 @@ function CountChip({
                 <button
                     type="button"
                     onClick={onRemove}
-                    aria-label={`Remove one ${item.menuItemName}`}
+                    aria-label={t("order.removeOne", { name: itemName(item.menuItemName) })}
                     className="mr-2 flex size-10 shrink-0 touch-manipulation items-center justify-center rounded-lg border border-primary-foreground/70 bg-black/20 text-primary-foreground hover:bg-black/35 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                     <Minus className="size-5" aria-hidden="true" />
@@ -257,10 +251,16 @@ function CountChip({
     );
 }
 
-function ChipGroup({ label, children }: { label?: string; children: ReactNode }) {
-    const headingId = label
-        ? `chip-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`
-        : undefined;
+function ChipGroup({
+    groupKey,
+    label,
+    children,
+}: {
+    groupKey?: string;
+    label?: string;
+    children: ReactNode;
+}) {
+    const headingId = groupKey ? `chip-group-${groupKey}` : undefined;
 
     if (label) {
         return (
@@ -281,6 +281,8 @@ function ChipGroup({ label, children }: { label?: string; children: ReactNode })
 }
 
 function OrderScreen({ role }: { role: DevRole }) {
+    const { t } = useTranslation();
+    const { price, points, itemName, sizeName, sizeDetail } = useMenuText();
     const [cart, setCart] = useState<CartItem[]>([]);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [draftId, setDraftId] = useState(() => crypto.randomUUID());
@@ -396,7 +398,8 @@ function OrderScreen({ role }: { role: DevRole }) {
                 if (isCurrent) {
                     setAccount(null);
                     setAccountError(
-                        error instanceof Error ? error.message : "Failed to load rewards balance",
+                        // i18n.t instead of t, so changing language does not refetch the balance
+                        error instanceof Error ? error.message : i18n.t("order.toast.rewardsLoadFailed"),
                     );
                 }
             })
@@ -447,17 +450,17 @@ function OrderScreen({ role }: { role: DevRole }) {
     };
 
     const handleClear = () => {
-        if (cart.length > 0 && !window.confirm("Clear every item from the order?")) return;
+        if (cart.length > 0 && !window.confirm(t("order.confirm.clearAll"))) return;
         setCart([]);
         resetDraft();
         setStep("size");
-        setAnnouncement("Order cleared.");
+        setAnnouncement(t("order.announce.cleared"));
     };
 
     const chooseSize = (label: string) => {
         if (label !== mode) setSelected([]);
         setMode(label);
-        setAnnouncement(`${label} selected.`);
+        setAnnouncement(t("order.announce.sizeSelected", { size: sizeName(label) }));
     };
 
     const toggleSide = (name: string) =>
@@ -490,10 +493,10 @@ function OrderScreen({ role }: { role: DevRole }) {
     const removeFromCart = (id: string) => {
         const line = cart.find((item) => item.id === id);
         if (!line) return;
-        if (!window.confirm(`Remove ${line.name} from the cart?`)) return;
+        if (!window.confirm(t("order.confirm.removeLine", { name: sizeName(line.name) }))) return;
         setCart((prev) => prev.filter((item) => item.id !== id));
         if (editingId === id) resetDraft();
-        setAnnouncement(`Removed ${line.name} from order.`);
+        setAnnouncement(t("order.announce.removedLine", { name: sizeName(line.name) }));
     };
 
     const linePoints = (line: CartItem, quantity = line.quantity) => {
@@ -541,7 +544,7 @@ function OrderScreen({ role }: { role: DevRole }) {
             account &&
             pointsNeeded + linePoints(line, change) > pointsBalance
         ) {
-            toast.add({ title: "Not enough rewards points", type: "error" });
+            toast.add({ title: t("order.toast.notEnoughPoints"), type: "error" });
             return;
         }
         setCart((prev) =>
@@ -561,14 +564,14 @@ function OrderScreen({ role }: { role: DevRole }) {
                 toast.add({
                     title:
                         role === "cashier"
-                            ? "Look up a customer before using points"
-                            : "Rewards balance is not available yet",
+                            ? t("order.toast.lookUpCustomerFirst")
+                            : t("order.toast.balanceNotReady"),
                     type: "error",
                 });
                 return;
             }
             if (account && pointsNeeded + linePoints(line) > pointsBalance) {
-                toast.add({ title: "Not enough rewards points", type: "error" });
+                toast.add({ title: t("order.toast.notEnoughPoints"), type: "error" });
                 return;
             }
         }
@@ -594,16 +597,19 @@ function OrderScreen({ role }: { role: DevRole }) {
                 { role },
             );
             if (!res.ok) {
-                throw new Error((await res.text()) || "Customer not found");
+                throw new Error((await res.text()) || t("order.toast.customerNotFound"));
             }
             const found: RewardsAccount = await res.json();
             setAccount(found);
             setAnnouncement(
-                `Found customer ${found.firstName} ${found.lastName} with ${(found.rewardsPoints ?? 0).toLocaleString()} points.`,
+                t("order.announce.foundCustomer", {
+                    name: `${found.firstName} ${found.lastName}`,
+                    points: points(found.rewardsPoints ?? 0),
+                }),
             );
         } catch (e) {
             setAccount(null);
-            setLookupError(e instanceof Error ? e.message : "Customer not found");
+            setLookupError(e instanceof Error ? e.message : t("order.toast.customerNotFound"));
         } finally {
             setLookingUp(false);
         }
@@ -615,7 +621,7 @@ function OrderScreen({ role }: { role: DevRole }) {
         setCart((prev) =>
             prev.map((line) => ({ ...line, paidWithRewards: false })),
         );
-        setAnnouncement("Cleared customer lookup.");
+        setAnnouncement(t("order.announce.clearedLookup"));
     };
 
     const startEdit = (item: CartItem) => {
@@ -637,7 +643,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                         : line,
                 ),
             );
-            setAnnouncement(`Updated ${mode} in your order.`);
+            setAnnouncement(t("order.announce.updated", { size: sizeName(mode) }));
         } else {
             const item: CartItem = {
                 id: draftId,
@@ -648,7 +654,7 @@ function OrderScreen({ role }: { role: DevRole }) {
             };
             setCart((prev) => [...prev, item]);
             setDraftId(crypto.randomUUID());
-            setAnnouncement(`Added ${mode} to your order.`);
+            setAnnouncement(t("order.announce.added", { size: sizeName(mode) }));
         }
         resetDraft();
         setStep("review");
@@ -681,14 +687,14 @@ function OrderScreen({ role }: { role: DevRole }) {
             toast.add({
                 title:
                     role === "cashier"
-                        ? "Look up a customer before using points"
-                        : "Rewards balance is not available yet",
+                        ? t("order.toast.lookUpCustomerFirst")
+                        : t("order.toast.balanceNotReady"),
                 type: "error",
             });
             return;
         }
         if (account && pointsNeeded > pointsBalance) {
-            toast.add({ title: "Not enough rewards points", type: "error" });
+            toast.add({ title: t("order.toast.notEnoughPoints"), type: "error" });
             return;
         }
         setSubmitting(true);
@@ -712,7 +718,7 @@ function OrderScreen({ role }: { role: DevRole }) {
 
             if (!res.ok)
                 throw new Error(
-                    await errorMessage(res, `Checkout failed (${res.status})`),
+                    await errorMessage(res, t("order.toast.checkoutFailedStatus", { status: res.status })),
                 );
             const placed = await res.json();
             if (account) {
@@ -725,17 +731,17 @@ function OrderScreen({ role }: { role: DevRole }) {
                 });
             }
             toast.add({
-                title: "Order Placed!",
+                title: t("order.toast.orderPlaced"),
                 type: "success",
             });
-            setAnnouncement("Order placed successfully.");
+            setAnnouncement(t("order.announce.placed"));
             setCart([]);
             resetDraft();
             setStep("size");
         } catch (e) {
             console.error("Request failed:", e);
             toast.add({
-                title: e instanceof Error ? e.message : "Checkout failed",
+                title: e instanceof Error ? e.message : t("order.toast.checkoutFailed"),
                 type: "error",
             });
         } finally {
@@ -796,11 +802,11 @@ function OrderScreen({ role }: { role: DevRole }) {
             ? []
             : (mode === "Single Item"
                   ? [
-                        { label: "Entrees", items: entrees },
-                        { label: "Sides", items: sides },
-                        { label: "Appetizers", items: appetizers },
+                        { key: "entrees", items: entrees },
+                        { key: "sides", items: sides },
+                        { key: "appetizers", items: appetizers },
                     ]
-                  : [{ label: "Drinks", items: drinks }]
+                  : [{ key: "drinks", items: drinks }]
               ).filter((group) => group.items.length > 0);
 
     // Order screen keyboard shortcuts (Alt+key modifiers per WCAG 2.1.4)
@@ -825,7 +831,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                 const index = digit - 1;
                 if (step === "size" && index < SIZES.length) {
                     event.preventDefault();
-                    chooseSize(SIZES[index].label);
+                    chooseSize(SIZES[index]);
                 } else if (step === "side" && index < sides.length) {
                     event.preventDefault();
                     toggleSide(sides[index].menuItemName);
@@ -834,10 +840,10 @@ function OrderScreen({ role }: { role: DevRole }) {
                     const entreeName = entrees[index].menuItemName;
                     if (event.shiftKey) {
                         removeEntree(entreeName);
-                        setAnnouncement(`Removed one ${entreeName}.`);
+                        setAnnouncement(t("order.announce.removedOne", { name: itemName(entreeName) }));
                     } else {
                         addEntree(entreeName);
-                        setAnnouncement(`Added ${entreeName}.`);
+                        setAnnouncement(t("order.announce.addedOne", { name: itemName(entreeName) }));
                     }
                 } else if (step === "items") {
                     const flatItems = itemGroups.flatMap((g) => g.items);
@@ -876,42 +882,44 @@ function OrderScreen({ role }: { role: DevRole }) {
 
     const copy: Record<Step, { title: string; subtitle: string }> = {
         size: {
-            title: editingId ? "Change your meal" : "What are you having?",
-            subtitle: "Choose a size to start building.",
+            title: editingId ? t("order.titles.changeMeal") : t("order.titles.whatHaving"),
+            subtitle: t("order.titles.chooseSize"),
         },
         side: {
-            title: "Pick your side",
-            subtitle: `Choose one side for your ${mode?.toLowerCase() ?? "meal"}.`,
+            title: t("order.titles.pickSide"),
+            subtitle: t("order.titles.pickSideSubtitle", {
+                meal: mode ? sizeName(mode).toLowerCase() : t("order.titles.meal"),
+            }),
         },
         entrees: {
-            title: entreeLimit > 1 ? "Pick your entrees" : "Pick your entree",
+            title: entreeLimit > 1 ? t("order.titles.pickEntrees") : t("order.titles.pickEntree"),
             subtitle:
                 entreeLimit > 1
-                    ? `${selectedEntreeCount} of ${entreeLimit} selected. Tap an entree again to double up.`
-                    : `${selectedEntreeCount} of ${entreeLimit} selected.`,
+                    ? t("order.titles.entreesSelectedDouble", { selected: selectedEntreeCount, limit: entreeLimit })
+                    : t("order.titles.entreesSelected", { selected: selectedEntreeCount, limit: entreeLimit }),
         },
         items: {
-            title: mode === "Single Item" ? "Pick an item" : "Pick your drinks",
+            title: mode === "Single Item" ? t("order.titles.pickItem") : t("order.titles.pickDrinks"),
             subtitle:
                 mode === "Single Item"
-                    ? "Choose one entree, side or appetizer."
-                    : "Select the drinks you'd like.",
+                    ? t("order.titles.pickItemSubtitle")
+                    : t("order.titles.pickDrinksSubtitle"),
         },
         review: {
-            title: "Review your order",
+            title: t("order.titles.review"),
             subtitle:
                 role === "cashier"
-                    ? "Look up a customer to earn or spend their points."
-                    : "Pay by card, or use your rewards points on any meal.",
+                    ? t("order.titles.reviewCashier")
+                    : t("order.titles.reviewCustomer"),
         },
     };
 
     const renderReview = () => (
         <div className="flex flex-col gap-4">
-            <h2 className="sr-only">Order items</h2>
+            <h2 className="sr-only">{t("order.orderItems")}</h2>
             {cart.length === 0 ? (
                 <p className="rounded-xl border border-border bg-muted/50 p-4 text-base text-muted-foreground">
-                    Your order is empty.
+                    {t("order.empty")}
                 </p>
             ) : (
                 <ul className="flex flex-col divide-y rounded-xl border border-border">
@@ -920,28 +928,28 @@ function OrderScreen({ role }: { role: DevRole }) {
                             <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <h3 className="text-base font-semibold text-foreground">
-                                        {item.name}
+                                        {sizeName(item.name)}
                                     </h3>
                                     {item.items.length > 0 && (
                                         <p className="text-sm text-muted-foreground">
-                                            {summarize(item.items)}
+                                            {summarize(item.items, itemName)}
                                         </p>
                                     )}
                                     {!item.paidWithRewards && premiumTotal(item.items) > 0 && (
                                         <p className="text-sm font-medium text-primary">
-                                            +${(premiumTotal(item.items) * item.quantity).toFixed(2)} premium
+                                            {t("order.premiumAmount", { price: price(premiumTotal(item.items) * item.quantity) })}
                                         </p>
                                     )}
                                     {!item.paidWithRewards && canUsePoints(item.name) && (
                                         <p className="text-sm text-muted-foreground">
-                                            {linePoints(item).toLocaleString()} points to redeem
+                                            {t("order.pointsToRedeem", { points: points(linePoints(item)) })}
                                         </p>
                                     )}
                                 </div>
                                 <span className="shrink-0 text-base font-semibold">
                                     {item.paidWithRewards
-                                        ? `${linePoints(item).toLocaleString()} pts`
-                                        : `$${(unitPrice(item) * item.quantity).toFixed(2)}`}
+                                        ? t("order.pointsShort", { points: points(linePoints(item)) })
+                                        : price(unitPrice(item) * item.quantity)}
                                 </span>
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -950,14 +958,14 @@ function OrderScreen({ role }: { role: DevRole }) {
                                         variant="outline"
                                         size="icon-lg"
                                         className="size-10"
-                                        aria-label={`Decrease quantity of ${item.name}`}
+                                        aria-label={t("order.decreaseQuantity", { name: sizeName(item.name) })}
                                         onClick={() => setQuantity(item.id, -1)}
                                     >
                                         <Minus aria-hidden="true" />
                                     </Button>
                                     <span
                                         className="w-8 text-center text-base font-medium"
-                                        aria-label={`Quantity: ${item.quantity}`}
+                                        aria-label={t("order.quantity", { count: item.quantity })}
                                     >
                                         {item.quantity}
                                     </span>
@@ -965,7 +973,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                                         variant="outline"
                                         size="icon-lg"
                                         className="size-10"
-                                        aria-label={`Increase quantity of ${item.name}`}
+                                        aria-label={t("order.increaseQuantity", { name: sizeName(item.name) })}
                                         onClick={() => setQuantity(item.id, 1)}
                                     >
                                         <Plus aria-hidden="true" />
@@ -978,8 +986,8 @@ function OrderScreen({ role }: { role: DevRole }) {
                                         aria-pressed={item.paidWithRewards}
                                         aria-label={
                                             item.paidWithRewards
-                                                ? `Stop using rewards points for ${item.name}`
-                                                : `Use rewards points for ${item.name}`
+                                                ? t("order.stopUsingPointsFor", { name: sizeName(item.name) })
+                                                : t("order.usePointsFor", { name: sizeName(item.name) })
                                         }
                                         onClick={() => toggleRewards(item.id)}
                                     >
@@ -987,25 +995,25 @@ function OrderScreen({ role }: { role: DevRole }) {
                                             <Check aria-hidden="true" />
                                         )}
                                         {item.paidWithRewards
-                                            ? "Using points"
-                                            : `Use points (${linePoints(item).toLocaleString()})`}
+                                            ? t("order.usingPoints")
+                                            : t("order.usePoints", { points: points(linePoints(item)) })}
                                     </Button>
                                 )}
                                 <Button
                                     variant="outline"
                                     className={controlClass}
-                                    aria-label={`Edit ${item.name}`}
+                                    aria-label={t("order.editItem", { name: sizeName(item.name) })}
                                     onClick={() => startEdit(item)}
                                 >
-                                    Edit
+                                    {t("order.edit")}
                                 </Button>
                                 <Button
                                     variant="destructive"
                                     className={controlClass}
-                                    aria-label={`Remove ${item.name} from order`}
+                                    aria-label={t("order.removeFromOrder", { name: sizeName(item.name) })}
                                     onClick={() => removeFromCart(item.id)}
                                 >
-                                    Remove
+                                    {t("order.remove")}
                                 </Button>
                             </div>
                         </li>
@@ -1019,20 +1027,20 @@ function OrderScreen({ role }: { role: DevRole }) {
                         className="text-sm font-medium text-foreground"
                         htmlFor="customer-lookup"
                     >
-                        Rewards customer
+                        {t("order.rewardsCustomer")}
                     </label>
                     <div className="flex gap-2">
                         <input
                             id="customer-lookup"
                             className={inputClass}
-                            placeholder="Email, phone, or customer ID"
+                            placeholder={t("order.lookupPlaceholder")}
                             value={lookupQuery}
                             aria-invalid={Boolean(lookupError)}
                             aria-describedby={lookupError ? "customer-lookup-error" : undefined}
                             onChange={(event) => setLookupQuery(event.target.value)}
                         />
                         <Button type="submit" variant="outline" className={actionClass} disabled={lookingUp}>
-                            {lookingUp ? "Finding..." : "Find"}
+                            {lookingUp ? t("order.finding") : t("order.find")}
                         </Button>
                     </div>
                     {lookupError && (
@@ -1051,8 +1059,10 @@ function OrderScreen({ role }: { role: DevRole }) {
                             className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm"
                         >
                             <span>
-                                {account.firstName} {account.lastName} ·{" "}
-                                {pointsBalance.toLocaleString()} pts
+                                {t("order.customerPoints", {
+                                    name: `${account.firstName} ${account.lastName}`,
+                                    points: points(pointsBalance),
+                                })}
                             </span>
                             <Button
                                 type="button"
@@ -1060,7 +1070,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                                 className={controlClass}
                                 onClick={clearCustomer}
                             >
-                                Clear
+                                {t("order.clear")}
                             </Button>
                         </div>
                     )}
@@ -1070,24 +1080,24 @@ function OrderScreen({ role }: { role: DevRole }) {
             {cart.length > 0 && (
                 <div className="flex flex-col gap-1 border-t border-border pt-3">
                     <div className="flex items-center justify-between text-lg font-semibold">
-                        <span>Total</span>
-                        <span>${cashTotal.toFixed(2)}</span>
+                        <span>{t("order.total")}</span>
+                        <span>{price(cashTotal)}</span>
                     </div>
                     {premiumCashTotal > 0 && (
                         <div className="flex items-center justify-between text-sm text-muted-foreground">
-                            <span>Includes premium charges</span>
-                            <span>${premiumCashTotal.toFixed(2)}</span>
+                            <span>{t("order.includesPremium")}</span>
+                            <span>{price(premiumCashTotal)}</span>
                         </div>
                     )}
                     {pointsNeeded > 0 && (
                         <div className="flex items-center justify-between text-sm text-muted-foreground">
-                            <span>Rewards</span>
-                            <span>{pointsNeeded.toLocaleString()} pts</span>
+                            <span>{t("order.rewards")}</span>
+                            <span>{t("order.pointsShort", { points: points(pointsNeeded) })}</span>
                         </div>
                     )}
                     {cashTotal > 0 && (role === "customer" || account) && (
                         <p className="text-sm text-muted-foreground">
-                            Earn {Math.ceil(cashTotal).toLocaleString()} points on this cash total.
+                            {t("order.earnPoints", { points: points(Math.ceil(cashTotal)) })}
                         </p>
                     )}
                 </div>
@@ -1099,8 +1109,8 @@ function OrderScreen({ role }: { role: DevRole }) {
         switch (step) {
             case "size":
                 return (
-                    <div className="flex flex-col gap-2.5" role="group" aria-label="Meal sizes">
-                        {SIZES.map(({ label, detail }, index) => {
+                    <div className="flex flex-col gap-2.5" role="group" aria-label={t("order.mealSizes")}>
+                        {SIZES.map((label, index) => {
                             const isSelected = mode === label;
                             return (
                                 <button
@@ -1116,16 +1126,16 @@ function OrderScreen({ role }: { role: DevRole }) {
                                 >
                                     <span>
                                         <span className="flex items-center gap-2 text-base font-semibold">
-                                            {label}
+                                            {sizeName(label)}
                                             {isSelected && (
                                                 <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-sm font-semibold text-primary-foreground">
                                                     <Check className="size-3.5" aria-hidden="true" />
-                                                    Selected
+                                                    {t("order.selected")}
                                                 </span>
                                             )}
                                         </span>
                                         <span className="block text-sm text-muted-foreground">
-                                            {detail}
+                                            {sizeDetail(label)}
                                         </span>
                                     </span>
                                     <span className="flex items-center gap-3">
@@ -1137,10 +1147,10 @@ function OrderScreen({ role }: { role: DevRole }) {
                                         </kbd>
                                         <span className="text-base font-semibold text-foreground">
                                             <span className="block text-right">
-                                                ${sizePrice(label).toFixed(2)}
+                                                {price(sizePrice(label))}
                                             </span>
                                             <span className="block text-right text-sm font-normal text-muted-foreground">
-                                                {Math.round(sizePrice(label) * 10).toLocaleString()} pts
+                                                {t("order.pointsShort", { points: points(Math.round(sizePrice(label) * 10)) })}
                                             </span>
                                         </span>
                                     </span>
@@ -1185,7 +1195,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                 return (
                     <div className="flex flex-col gap-5">
                         {itemGroups.map((group) => (
-                            <ChipGroup key={group.label} label={group.label}>
+                            <ChipGroup key={group.key} groupKey={group.key} label={t(`order.groups.${group.key}`)}>
                                 {group.items.map((item) => {
                                     runningIndex += 1;
                                     const shortcutNum =
@@ -1213,18 +1223,20 @@ function OrderScreen({ role }: { role: DevRole }) {
     const previewTitle =
         step === "review"
             ? cart.length > 0
-                ? `Your order · ${itemCount} item${itemCount === 1 ? "" : "s"}`
+                ? t("order.yourOrderCount", { count: itemCount })
                 : null
-            : mode;
+            : mode && sizeName(mode);
     const previewDetail =
         step === "review"
             ? cart.length > 0
-                ? `$${cashTotal.toFixed(2)}${pointsNeeded > 0 ? ` + ${pointsNeeded.toLocaleString()} pts` : ""}`
+                ? pointsNeeded > 0
+                    ? t("order.totalWithPoints", { price: price(cashTotal), points: points(pointsNeeded) })
+                    : price(cashTotal)
                 : null
             : selected.length > 0
-              ? summarize(selected)
+              ? summarize(selected, itemName)
               : mode
-                ? "Add items to fill it up."
+                ? t("order.addItemsToFill")
                 : null;
 
     return (
@@ -1249,7 +1261,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                             className="inline-flex h-11 items-center gap-1 rounded-lg border border-transparent px-3 font-medium text-foreground hover:border-border hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                             <ChevronLeft className="size-5" aria-hidden="true" />
-                            Back
+                            {t("order.back")}
                         </button>
                     ) : (
                         <span />
@@ -1260,7 +1272,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                             onClick={openReview}
                             className="inline-flex h-11 items-center rounded-lg border border-input px-3 font-medium text-foreground hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
-                            View order ({itemCount})
+                            {t("order.viewOrder", { count: itemCount })}
                         </button>
                     )}
                     {step === "review" && cart.length > 0 && (
@@ -1269,7 +1281,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                             onClick={handleClear}
                             className="inline-flex h-11 items-center rounded-lg border border-destructive/40 px-3 font-medium text-destructive hover:bg-destructive/10 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
-                            Clear order
+                            {t("order.clearOrder")}
                         </button>
                     )}
                 </div>
@@ -1278,15 +1290,15 @@ function OrderScreen({ role }: { role: DevRole }) {
                     <div className="mx-auto w-full max-w-lg px-6 pb-2">
                         {accountLoading ? (
                             <p role="status" className="text-sm text-muted-foreground">
-                                Loading rewards balance...
+                                {t("order.loadingRewards")}
                             </p>
                         ) : accountError ? (
                             <p role="alert" className="text-sm font-medium text-destructive">
-                                Rewards balance unavailable: {accountError}
+                                {t("order.rewardsUnavailable", { error: accountError })}
                             </p>
                         ) : account ? (
                             <p role="status" className="text-sm font-medium text-muted-foreground">
-                                Points available: {pointsBalance.toLocaleString()}
+                                {t("order.pointsAvailable", { points: points(pointsBalance) })}
                             </p>
                         ) : null}
                     </div>
@@ -1295,15 +1307,15 @@ function OrderScreen({ role }: { role: DevRole }) {
                 <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-6 md:justify-center md:pb-10">
                     <div className="flex flex-col gap-1.5">
                         <p className="text-sm font-medium text-muted-foreground">
-                            Step {stepIndex + 1} of {steps.length}: {STEP_LABELS[step]}
+                            {t("order.stepOf", { current: stepIndex + 1, total: steps.length, label: t(`steps.${step}`) })}
                         </p>
                         <div
                             role="progressbar"
-                            aria-label="Order progress"
+                            aria-label={t("order.orderProgress")}
                             aria-valuemin={1}
                             aria-valuemax={steps.length}
                             aria-valuenow={stepIndex + 1}
-                            aria-valuetext={`Step ${stepIndex + 1} of ${steps.length}: ${STEP_LABELS[step]}`}
+                            aria-valuetext={t("order.stepOf", { current: stepIndex + 1, total: steps.length, label: t(`steps.${step}`) })}
                             className="flex gap-1.5"
                         >
                             {steps.map((s, i) => (
@@ -1335,7 +1347,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                         {canGoBack && (step !== "review" || returnStep) && (
                             <Button variant="outline" className={actionClass} onClick={goBack}>
                                 <ChevronLeft className="size-5" aria-hidden="true" />
-                                Back
+                                {t("order.back")}
                             </Button>
                         )}
                         {step === "review" ? (
@@ -1349,7 +1361,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                                             setStep("size");
                                         }}
                                     >
-                                        Add item
+                                        {t("order.addItem")}
                                     </Button>
                                 )}
                                 <Button
@@ -1357,7 +1369,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                                     disabled={cart.length === 0 || submitting}
                                     onClick={handleCheckout}
                                 >
-                                    {submitting ? "Placing order..." : "Check out"}
+                                    {submitting ? t("order.placingOrder") : t("order.checkOut")}
                                 </Button>
                             </>
                         ) : (
@@ -1371,7 +1383,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                                             setStep("review");
                                         }}
                                     >
-                                        Cancel
+                                        {t("order.cancel")}
                                     </Button>
                                 )}
                                 <Button
@@ -1381,9 +1393,9 @@ function OrderScreen({ role }: { role: DevRole }) {
                                 >
                                     {isLastBuildStep
                                         ? editingId
-                                            ? "Update item"
-                                            : "Add to order"
-                                        : "Continue"}
+                                            ? t("order.updateItem")
+                                            : t("order.addToOrder")
+                                        : t("order.continue")}
                                 </Button>
                             </>
                         )}
@@ -1396,12 +1408,12 @@ function OrderScreen({ role }: { role: DevRole }) {
                 className="relative order-first h-56 shrink-0 overflow-hidden border-b border-border bg-[#f5f5f5] md:order-none md:h-auto md:flex-1 md:border-b-0"
             >
                 <h2 id="meal-preview-heading" className="sr-only">
-                    3D Meal Preview
+                    {t("order.previewHeading")}
                 </h2>
                 <Suspense
                     fallback={
                         <p className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                            Loading 3D meal preview...
+                            {t("order.loadingPreview")}
                         </p>
                     }
                 >
@@ -1411,7 +1423,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                     {previewTitle ? (
                         <>
                             <p className="text-sm font-semibold text-primary">
-                                {step === "review" ? "Ready to check out" : "Building"}
+                                {step === "review" ? t("order.readyToCheckOut") : t("order.building")}
                             </p>
                             <p className="mt-1 text-lg font-semibold text-foreground">
                                 {previewTitle}
@@ -1427,9 +1439,9 @@ function OrderScreen({ role }: { role: DevRole }) {
                 {previewMeals.length === 0 && (
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center">
                         <div>
-                            <p className="text-sm font-semibold text-primary">Your meal</p>
+                            <p className="text-sm font-semibold text-primary">{t("order.yourMeal")}</p>
                             <p className="mt-1 text-lg font-semibold text-foreground">
-                                Pick a size to start building.
+                                {t("order.pickSizeToStart")}
                             </p>
                         </div>
                     </div>

@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
 
+// heading and description are keys under shortcuts.groups / shortcuts.items; key cap labels stay in English
 interface ShortcutGroup {
   heading: string;
   items: { keys: string[]; description: string }[];
@@ -9,30 +11,30 @@ interface ShortcutGroup {
 
 function shortcutsForPath(pathname: string): ShortcutGroup[] {
   const globalGroup: ShortcutGroup = {
-    heading: "Global Navigation",
+    heading: "global",
     items: [
-      { keys: ["Tab", "Shift + Tab"], description: "Move between interactive controls" },
-      { keys: ["Alt + M"], description: "Jump to main content" },
-      { keys: ["Alt + H"], description: "Go to your home screen" },
-      { keys: ["Alt + P"], description: "Open your profile" },
-      { keys: ["Alt + /"], description: "Open or close this keyboard shortcuts help" },
-      { keys: ["Esc"], description: "Close dialog or cancel current edit" },
+      { keys: ["Tab", "Shift + Tab"], description: "moveBetween" },
+      { keys: ["Alt + M"], description: "jumpToMain" },
+      { keys: ["Alt + H"], description: "goHome" },
+      { keys: ["Alt + P"], description: "openProfile" },
+      { keys: ["Alt + /"], description: "toggleHelp" },
+      { keys: ["Esc"], description: "closeOrCancel" },
     ],
   };
 
   if (pathname === "/customer") {
     return [
       {
-        heading: "Order Screen",
+        heading: "order",
         items: [
-          { keys: ["Alt + 1", "…", "Alt + 9"], description: "Select or add option 1–9 on the current step" },
-          { keys: ["Alt + Shift + 1", "…", "9"], description: "Remove one of entree 1–9 (on entrees step)" },
-          { keys: ["Alt + N", "Alt + →"], description: "Continue to the next step or add item to order" },
-          { keys: ["Alt + B", "Alt + ←"], description: "Go back to the previous step" },
-          { keys: ["Alt + O"], description: "View current order summary" },
-          { keys: ["Alt + A"], description: "Add another item (from order review)" },
-          { keys: ["Alt + C"], description: "Check out order (from order review)" },
-          { keys: ["←", "→", "Space"], description: "Rotate or pause the 3D meal preview when focused" },
+          { keys: ["Alt + 1", "…", "Alt + 9"], description: "selectOption" },
+          { keys: ["Alt + Shift + 1", "…", "9"], description: "removeEntree" },
+          { keys: ["Alt + N", "Alt + →"], description: "next" },
+          { keys: ["Alt + B", "Alt + ←"], description: "back" },
+          { keys: ["Alt + O"], description: "viewOrder" },
+          { keys: ["Alt + A"], description: "addAnother" },
+          { keys: ["Alt + C"], description: "checkOutReview" },
+          { keys: ["←", "→", "Space"], description: "rotatePreview" },
         ],
       },
       globalGroup,
@@ -42,13 +44,13 @@ function shortcutsForPath(pathname: string): ShortcutGroup[] {
   if (pathname === "/cashier") {
     return [
       {
-        heading: "Cashier Register",
+        heading: "cashier",
         items: [
-          { keys: ["Alt + 1", "…", "Alt + 5"], description: "Select meal size (Bowl, Plate, Bigger Plate, Single Item, Drink)" },
-          { keys: ["Alt + A"], description: "Add or update the selected meal in the cart" },
-          { keys: ["Alt + C"], description: "Check out the current order" },
-          { keys: ["Alt + X"], description: "Clear the current order" },
-          { keys: ["Esc"], description: "Cancel current meal selection or edit" },
+          { keys: ["Alt + 1", "…", "Alt + 5"], description: "selectSize" },
+          { keys: ["Alt + A"], description: "addToCart" },
+          { keys: ["Alt + C"], description: "checkOut" },
+          { keys: ["Alt + X"], description: "clearOrder" },
+          { keys: ["Esc"], description: "cancelSelection" },
         ],
       },
       globalGroup,
@@ -58,9 +60,9 @@ function shortcutsForPath(pathname: string): ShortcutGroup[] {
   if (pathname === "/staff" || pathname === "/manager") {
     return [
       {
-        heading: pathname === "/staff" ? "Kitchen Inventory" : "Manager Dashboard",
+        heading: pathname === "/staff" ? "kitchen" : "manager",
         items: [
-          { keys: ["Alt + R"], description: "Refresh current data" },
+          { keys: ["Alt + R"], description: "refresh" },
         ],
       },
       globalGroup,
@@ -70,10 +72,10 @@ function shortcutsForPath(pathname: string): ShortcutGroup[] {
   if (pathname === "/profile") {
     return [
       {
-        heading: "Profile",
+        heading: "profile",
         items: [
-          { keys: ["Alt + E"], description: "Start editing account details" },
-          { keys: ["Esc"], description: "Cancel editing" },
+          { keys: ["Alt + E"], description: "startEditing" },
+          { keys: ["Esc"], description: "cancelEditing" },
         ],
       },
       globalGroup,
@@ -92,6 +94,7 @@ export function KeyboardShortcutsDialog({
   onClose: () => void;
   pathname: string;
 }) {
+  const { t } = useTranslation();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -156,20 +159,20 @@ export function KeyboardShortcutsDialog({
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="shortcuts-dialog-title" className="text-xl font-semibold">
-              Keyboard Shortcuts
+              {t("shortcuts.title")}
             </h2>
             <p
               id="shortcuts-dialog-description"
               className="mt-1 text-sm text-muted-foreground"
             >
-              Navigate and operate the application without a mouse.
+              {t("shortcuts.description")}
             </p>
           </div>
           <Button
             ref={closeButtonRef}
             variant="outline"
             size="icon-sm"
-            aria-label="Close keyboard shortcuts dialog"
+            aria-label={t("shortcuts.close")}
             onClick={onClose}
           >
             <X aria-hidden="true" />
@@ -183,7 +186,7 @@ export function KeyboardShortcutsDialog({
                 id={`shortcut-group-${group.heading}`}
                 className="mb-2 text-base font-semibold text-foreground"
               >
-                {group.heading}
+                {t(`shortcuts.groups.${group.heading}`)}
               </h3>
               <ul className="divide-y rounded-lg border border-border">
                 {group.items.map((item) => (
@@ -191,12 +194,12 @@ export function KeyboardShortcutsDialog({
                     key={item.description}
                     className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm"
                   >
-                    <span>{item.description}</span>
+                    <span>{t(`shortcuts.items.${item.description}`)}</span>
                     <span className="flex flex-wrap items-center gap-1">
                       {item.keys.map((key) =>
                         key === "…" ? (
                           <span key={key} className="px-1 text-muted-foreground">
-                            to
+                            {t("shortcuts.to")}
                           </span>
                         ) : (
                           <kbd
@@ -217,7 +220,7 @@ export function KeyboardShortcutsDialog({
 
         <div className="mt-6 flex justify-end">
           <Button variant="default" onClick={onClose}>
-            Done
+            {t("shortcuts.done")}
           </Button>
         </div>
       </div>

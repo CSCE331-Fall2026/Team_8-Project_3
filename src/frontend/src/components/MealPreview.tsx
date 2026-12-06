@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import i18n from "../lib/i18n";
+import { useMenuText } from "../lib/useMenuText";
 import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -886,19 +890,28 @@ function supportsWebGL() {
     }
 }
 
-function describeMeals(meals: PreviewMeal[]): string {
+// Screen reader description; meal.size and item names stay English in the data and are translated here
+function describeMeals(
+    meals: PreviewMeal[],
+    t: TFunction,
+    sizeName: (size: string) => string,
+    itemName: (name: string) => string,
+): string {
     if (meals.length === 0) {
-        return "Empty 3D meal preview. Choose a meal size to start building your order.";
+        return t("preview.empty");
     }
     const descriptions = meals.map((meal) => {
-        const containerName = meal.size ?? "Meal";
+        const containerName = meal.size ? sizeName(meal.size) : t("preview.meal");
         if (meal.items.length === 0) {
-            if (meal.size === "Drink") return "Drink cup";
-            return `empty ${containerName}`;
+            if (meal.size === "Drink") return t("preview.drinkCup");
+            return t("preview.emptyContainer", { container: containerName });
         }
-        return `${containerName} with ${meal.items.map((item) => item.name).join(", ")}`;
+        return t("preview.containerWith", {
+            container: containerName,
+            items: meal.items.map((item) => itemName(item.name)).join(", "),
+        });
     });
-    return `Interactive 3D meal preview showing ${descriptions.join("; ")}. Use Left and Right arrow keys or the rotation buttons to rotate the view.`;
+    return t("preview.description", { meals: descriptions.join("; ") });
 }
 
 export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
@@ -914,7 +927,9 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
             : false,
     );
 
-    const previewDescription = describeMeals(meals);
+    const { t } = useTranslation();
+    const { sizeName, itemName } = useMenuText();
+    const previewDescription = describeMeals(meals, t, sizeName, itemName);
 
     useEffect(() => {
         pausedRef.current = autoRotatePaused;
@@ -949,7 +964,7 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
         renderer.domElement.style.touchAction = "pan-y";
         renderer.domElement.style.cursor = "grab";
         renderer.domElement.setAttribute("role", "img");
-        renderer.domElement.setAttribute("aria-label", "3D meal preview");
+        renderer.domElement.setAttribute("aria-label", i18n.t("preview.canvasLabel"));
         canvasRef.current = renderer.domElement;
         host.appendChild(renderer.domElement);
 
@@ -1297,12 +1312,12 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
             {supported && meals.length > 0 && (
                 <div
                     role="group"
-                    aria-label="3D meal preview rotation controls"
+                    aria-label={t("preview.controls")}
                     className="absolute right-4 bottom-4 z-10 flex items-center gap-1.5 rounded-lg border border-input bg-background/95 p-1 shadow-sm"
                 >
                     <button
                         type="button"
-                        aria-label="Rotate meal preview left"
+                        aria-label={t("preview.rotateLeft")}
                         onClick={() => rotateBy(-0.5)}
                         className="inline-flex size-9 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
@@ -1313,8 +1328,8 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
                         aria-pressed={autoRotatePaused}
                         aria-label={
                             autoRotatePaused
-                                ? "Resume automatic preview rotation"
-                                : "Pause automatic preview rotation"
+                                ? t("preview.resume")
+                                : t("preview.pause")
                         }
                         onClick={() => setAutoRotatePaused((prev) => !prev)}
                         className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -1322,18 +1337,18 @@ export default function MealPreview({ meals }: { meals: PreviewMeal[] }) {
                         {autoRotatePaused ? (
                             <>
                                 <Play className="size-4" aria-hidden="true" />
-                                Play
+                                {t("preview.playButton")}
                             </>
                         ) : (
                             <>
                                 <Pause className="size-4" aria-hidden="true" />
-                                Pause
+                                {t("preview.pauseButton")}
                             </>
                         )}
                     </button>
                     <button
                         type="button"
-                        aria-label="Rotate meal preview right"
+                        aria-label={t("preview.rotateRight")}
                         onClick={() => rotateBy(0.5)}
                         className="inline-flex size-9 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >

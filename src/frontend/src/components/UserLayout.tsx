@@ -9,8 +9,11 @@ import { useAuth } from "../context/AuthContext";
 import { homeForRole } from "./RequireRole";
 import { KeyboardShortcutsDialog } from "./KeyboardShortcutsDialog";
 import { Button } from "./ui/button";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { useTranslation } from "react-i18next";
 
 export default function UserLayout() {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const { pathname } = useLocation();
     const { role } = useAuth();
@@ -86,18 +89,18 @@ export default function UserLayout() {
     return (
         <div className="flex h-screen flex-col">
             <a href="#main-content" className="skip-link">
-                Skip to main content
+                {t("common.skipToContent")}
             </a>
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-4 py-2">
                 <div className="flex items-center gap-3">
                     <span className="text-base font-semibold text-foreground">
                         Panda Express POS
                     </span>
-                    <span className="text-sm text-muted-foreground" aria-label="Signed in user">
-                        {name || "Not signed in"}
+                    <span className="text-sm text-muted-foreground" aria-label={t("layout.signedInUser")}>
+                        {name || t("layout.notSignedIn")}
                     </span>
                 </div>
-                <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-2">
+                <nav aria-label={t("layout.primaryNavigation")} className="flex flex-wrap items-center gap-2">
                     {role && (
                         <Button
                             variant={pathname === homePath ? "secondary" : "outline"}
@@ -112,7 +115,7 @@ export default function UserLayout() {
                         >
                             <Home aria-hidden="true" />
                             <span className={pathname === homePath ? "underline underline-offset-4 decoration-2" : ""}>
-                                Home
+                                {t("layout.home")}
                             </span>
                         </Button>
                     )}
@@ -129,7 +132,7 @@ export default function UserLayout() {
                     >
                         <UserIcon aria-hidden="true" />
                         <span className={pathname === "/profile" ? "underline underline-offset-4 decoration-2" : ""}>
-                            Profile
+                            {t("layout.profile")}
                         </span>
                     </Button>
                     <Button
@@ -140,11 +143,12 @@ export default function UserLayout() {
                         aria-expanded={shortcutsOpen}
                     >
                         <Keyboard aria-hidden="true" />
-                        Shortcuts
+                        {t("layout.shortcuts")}
                     </Button>
+                    <LanguageSwitcher />
                     <Button variant="outline" size="sm" onClick={handleSignOut}>
                         <LogOut aria-hidden="true" />
-                        Sign out
+                        {t("layout.signOut")}
                     </Button>
                 </nav>
             </header>

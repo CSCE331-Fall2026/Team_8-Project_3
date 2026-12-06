@@ -10,7 +10,10 @@ import {
   CardHeader,
   CardTitle,
 } from "../components/ui/card";
+import { useTranslation } from "react-i18next";
 import { apiFetch } from "../lib/api";
+import i18n from "../lib/i18n";
+import { useMenuText } from "../lib/useMenuText";
 
 interface User {
   userId: number;
@@ -43,6 +46,8 @@ function formatDate(value: string) {
 }
 
 function Profile() {
+  const { t } = useTranslation();
+  const { price, points: formatPoints } = useMenuText();
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -64,7 +69,7 @@ function Profile() {
         setUser(await res.json());
       } catch (e) {
         console.error("Request failed:", e);
-        setError("Failed to load your profile");
+        setError(i18n.t("profile.loadFailed"));
       } finally {
         setIsLoading(false);
       }
@@ -124,7 +129,7 @@ function Profile() {
       setIsEditing(false);
       setSaved(true);
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "Failed to save changes");
+      setSaveError(e instanceof Error ? e.message : t("profile.saveFailed"));
     } finally {
       setIsSaving(false);
     }
@@ -139,12 +144,12 @@ function Profile() {
       <div className="mx-auto max-w-3xl">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">My Profile</h1>
-            <p className="text-sm text-muted-foreground">Account details and rewards</p>
+            <h1 className="text-2xl font-bold text-foreground">{t("profile.title")}</h1>
+            <p className="text-sm text-muted-foreground">{t("profile.subtitle")}</p>
           </div>
           <Button variant="outline" onClick={() => navigate(HOME[role] ?? "/customer")}>
             <ArrowLeft aria-hidden="true" />
-            Back
+            {t("order.back")}
           </Button>
         </div>
 
@@ -155,7 +160,7 @@ function Profile() {
             className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
           >
             <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-            <span>Error: {error}</span>
+            <span>{t("errors.prefix", { message: error })}</span>
           </div>
         )}
 
@@ -165,7 +170,7 @@ function Profile() {
             aria-live="polite"
             className="py-8 text-center text-base text-muted-foreground"
           >
-            Loading profile...
+            {t("profile.loading")}
           </p>
         )}
 
@@ -185,7 +190,7 @@ function Profile() {
                   </h2>
                   <p className="truncate text-sm text-muted-foreground">{user.email}</p>
                   <span className="mt-1 inline-block rounded-full border border-border bg-muted px-2.5 py-0.5 text-sm font-medium capitalize text-foreground">
-                    {role}
+                    {t(`roles.${role}`, { defaultValue: role })}
                   </span>
                 </div>
               </CardContent>
@@ -196,25 +201,25 @@ function Profile() {
                 <CardHeader>
                   <CardTitle as="h2" className="flex items-center gap-2">
                     <Gift className="size-5" aria-hidden="true" />
-                    Rewards
+                    {t("profile.rewardsTitle")}
                   </CardTitle>
                   <CardDescription>
-                    Earn 1 point per dollar spent, rounded up. 10 points give you $1 off a menu item.
+                    {t("profile.rewardsDescription")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground">Points available</p>
+                    <p className="text-sm font-medium text-muted-foreground">{t("profile.pointsAvailable")}</p>
                     <p className="mt-1 text-2xl font-bold text-foreground">
-                      {points.toLocaleString()}
+                      {formatPoints(points)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground">Worth about</p>
+                    <p className="text-sm font-medium text-muted-foreground">{t("profile.worthAbout")}</p>
                     <p className="mt-1 text-2xl font-bold text-foreground">
-                      ${(points / POINTS_PER_DOLLAR_REDEEMED).toFixed(2)}
+                      {price(points / POINTS_PER_DOLLAR_REDEEMED)}
                     </p>
-                    <p className="text-sm text-muted-foreground">toward menu items</p>
+                    <p className="text-sm text-muted-foreground">{t("profile.towardMenuItems")}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -222,12 +227,12 @@ function Profile() {
 
             <Card>
               <CardHeader>
-                <CardTitle as="h2">Account details</CardTitle>
+                <CardTitle as="h2">{t("profile.accountDetails")}</CardTitle>
                 {!isEditing && (
                   <CardAction>
                     <Button variant="outline" size="sm" onClick={startEditing}>
                       <Pencil aria-hidden="true" />
-                      Edit
+                      {t("order.edit")}
                     </Button>
                   </CardAction>
                 )}
@@ -240,7 +245,7 @@ function Profile() {
                     className="mb-3 flex items-center gap-1.5 text-sm font-medium text-green-800"
                   >
                     <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                    Profile updated.
+                    {t("profile.updated")}
                   </p>
                 )}
 
@@ -248,7 +253,7 @@ function Profile() {
                   <form onSubmit={handleSave} className="grid gap-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="grid gap-1 text-sm font-medium text-foreground">
-                        First name
+                        {t("login.firstName")}
                         <input
                           className={inputClass}
                           autoComplete="given-name"
@@ -259,7 +264,7 @@ function Profile() {
                         />
                       </label>
                       <label className="grid gap-1 text-sm font-medium text-foreground">
-                        Last name
+                        {t("login.lastName")}
                         <input
                           className={inputClass}
                           autoComplete="family-name"
@@ -271,7 +276,7 @@ function Profile() {
                       </label>
                     </div>
                     <label className="grid gap-1 text-sm font-medium text-foreground">
-                      Phone (optional)
+                      {t("profile.phoneOptional")}
                       <input
                         className={inputClass}
                         type="tel"
@@ -289,13 +294,13 @@ function Profile() {
                         className="flex items-center gap-1.5 text-sm font-medium text-destructive"
                       >
                         <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-                        <span>Error: {saveError}</span>
+                        <span>{t("errors.prefix", { message: saveError })}</span>
                       </p>
                     )}
 
                     <div className="flex gap-2">
                       <Button type="submit" disabled={isSaving}>
-                        {isSaving ? "Saving..." : "Save changes"}
+                        {isSaving ? t("profile.saving") : t("profile.saveChanges")}
                       </Button>
                       <Button
                         type="button"
@@ -303,30 +308,30 @@ function Profile() {
                         disabled={isSaving}
                         onClick={() => setIsEditing(false)}
                       >
-                        Cancel
+                        {t("order.cancel")}
                       </Button>
                     </div>
                   </form>
                 ) : (
                   <dl className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <dt className="text-sm font-medium text-muted-foreground">Name</dt>
+                      <dt className="text-sm font-medium text-muted-foreground">{t("profile.name")}</dt>
                       <dd className="text-base text-foreground">
                         {user.firstName} {user.lastName}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-medium text-muted-foreground">Email</dt>
+                      <dt className="text-sm font-medium text-muted-foreground">{t("profile.email")}</dt>
                       <dd className="break-all text-base text-foreground">{user.email}</dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-medium text-muted-foreground">Phone</dt>
+                      <dt className="text-sm font-medium text-muted-foreground">{t("profile.phone")}</dt>
                       <dd className="text-base text-foreground">
-                        {user.phoneNumber || "Not provided"}
+                        {user.phoneNumber || t("profile.notProvided")}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-medium text-muted-foreground">Member since</dt>
+                      <dt className="text-sm font-medium text-muted-foreground">{t("profile.memberSince")}</dt>
                       <dd className="text-base text-foreground">{formatDate(user.createdAt)}</dd>
                     </div>
                   </dl>

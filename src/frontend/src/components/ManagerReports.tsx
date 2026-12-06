@@ -5,7 +5,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { apiFetch } from "../lib/api";
+import i18n from "../lib/i18n";
+import { useMenuText } from "../lib/useMenuText";
 import { CollapsibleCard } from "./CollapsibleCard";
 import { Button } from "./ui/button";
 
@@ -65,10 +68,6 @@ const today = () => {
 const fieldClass =
   "h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-function formatStorageType(storageType: string) {
-  return storageType.charAt(0).toUpperCase() + storageType.slice(1);
-}
-
 function StorageFilter({
   id,
   value,
@@ -78,9 +77,11 @@ function StorageFilter({
   value: StorageType | "all";
   onChange: (value: StorageType | "all") => void;
 }) {
+  const { t } = useTranslation();
+  const { storageName } = useMenuText();
   return (
     <label className="grid gap-1 text-sm font-medium text-foreground" htmlFor={id}>
-      Storage type
+      {t("reports.storageType")}
       <select
         id={id}
         className={fieldClass}
@@ -90,8 +91,8 @@ function StorageFilter({
         {storageTypes.map((storageType) => (
           <option key={storageType} value={storageType}>
             {storageType === "all"
-              ? "All storage types"
-              : formatStorageType(storageType)}
+              ? t("reports.allStorageTypes")
+              : storageName(storageType)}
           </option>
         ))}
       </select>
@@ -112,13 +113,14 @@ function DateRangeFields({
   onStartDateChange: (value: string) => void;
   onEndDateChange: (value: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <>
       <label
         className="grid gap-1 text-sm font-medium text-foreground"
         htmlFor={`${prefix}-start`}
       >
-        From
+        {t("reports.from")}
         <input
           id={`${prefix}-start`}
           type="date"
@@ -131,7 +133,7 @@ function DateRangeFields({
         className="grid gap-1 text-sm font-medium text-foreground"
         htmlFor={`${prefix}-end`}
       >
-        To
+        {t("reports.to")}
         <input
           id={`${prefix}-end`}
           type="date"
@@ -178,7 +180,11 @@ function SalesReport({
   onEndDateChange: (value: string) => void;
   onGenerate: () => void;
 }) {
+  const { t } = useTranslation();
+  // Category names come from the backend and stay in English for matching; only the labels are translated
   const categories = ["Bowl", "Plate", "Bigger Plate", "Single", "Soda"] as const;
+  const categoryName = (name: string) => t(`reports.categories.${name}`, { defaultValue: name });
+  const categoryList = categories.map(categoryName).join(", ");
   const quantities = new Map(rows.map((row) => [row.categoryName, row.quantitySold]));
   const chartData = categories.map((categoryName) => ({
     categoryName,
@@ -196,8 +202,8 @@ function SalesReport({
 
   return (
     <CollapsibleCard
-      title="Sales Report"
-      description="Items sold by category over a selected time window"
+      title={t("reports.sales.title")}
+      description={t("reports.sales.description")}
       headingLevel="h3"
       defaultOpen
     >
@@ -211,35 +217,32 @@ function SalesReport({
             onEndDateChange={onEndDateChange}
           />
           <Button onClick={onGenerate} disabled={loading || !startDate || !endDate}>
-            {loading ? "Generating..." : "Generate"}
+            {loading ? t("reports.generating") : t("reports.generate")}
           </Button>
         </div>
         {loading ? (
           <p role="status" className="py-8 text-center text-base text-muted-foreground">
-            Loading sales report...
+            {t("reports.sales.loading")}
           </p>
         ) : (
           <div className="grid gap-2">
             <p className="mb-3 text-sm font-medium text-muted-foreground">
-              Number of items sold
+              {t("reports.sales.axisLabel")}
             </p>
             {maximumQuantity === 0 && (
               <p className="text-sm text-muted-foreground">
-                No matching paid sales were found for this date range.
+                {t("reports.sales.empty")}
               </p>
             )}
             <div className="overflow-x-auto">
               <svg
                 role="img"
-                aria-label="Bar chart of items sold in Bowl, Plate, Bigger Plate, Single, and Soda categories"
+                aria-label={t("reports.sales.chartLabel", { categories: categoryList })}
                 viewBox={`0 0 ${chart.width} ${chart.height}`}
                 className="h-auto min-w-[32rem] w-full text-muted-foreground"
               >
-                <title>Items sold by category</title>
-                <desc>
-                  The vertical axis shows the number of items sold. The horizontal axis shows Bowl,
-                  Plate, Bigger Plate, Single, and Soda.
-                </desc>
+                <title>{t("reports.sales.chartTitle")}</title>
+                <desc>{t("reports.sales.chartDesc", { categories: categoryList })}</desc>
                 {Array.from({ length: 5 }, (_, index) => {
                   const value = (axisMaximum / 4) * index;
                   const y = yFor(value);
@@ -285,7 +288,7 @@ function SalesReport({
                   transform={`rotate(-90 18 ${chart.top + plotHeight / 2})`}
                   className="fill-current text-sm"
                 >
-                  Number of items sold
+                  {t("reports.sales.axisLabel")}
                 </text>
                 {chartData.map((row, index) => {
                   const x = chart.left + categoryWidth * index + (categoryWidth - barWidth) / 2;
@@ -301,7 +304,7 @@ function SalesReport({
                         fill="var(--primary)"
                       >
                         <title>
-                          {row.categoryName}: {row.quantitySold} items sold
+                          {t("reports.sales.barTooltip", { category: categoryName(row.categoryName), count: row.quantitySold })}
                         </title>
                       </rect>
                       <text
@@ -310,7 +313,7 @@ function SalesReport({
                         textAnchor="middle"
                         className="fill-current text-xs"
                       >
-                        {row.categoryName}
+                        {categoryName(row.categoryName)}
                       </text>
                     </g>
                   );
@@ -345,12 +348,14 @@ function ProductUsage({
   onStorageTypeChange: (value: StorageType | "all") => void;
   onGenerate: () => void;
 }) {
+  const { t } = useTranslation();
+  const { ingredientName, storageName, unitName } = useMenuText();
   const maximumUsage = Math.max(...rows.map((row) => row.quantityUsed), 1);
 
   return (
     <CollapsibleCard
-      title="Product Usage Chart"
-      description="Inventory usage by storage type over a selected time window"
+      title={t("reports.usage.title")}
+      description={t("reports.usage.description")}
       headingLevel="h3"
       defaultOpen
     >
@@ -369,16 +374,16 @@ function ProductUsage({
             onChange={onStorageTypeChange}
           />
           <Button onClick={onGenerate} disabled={loading || !startDate || !endDate}>
-            {loading ? "Generating..." : "Generate"}
+            {loading ? t("reports.generating") : t("reports.generate")}
           </Button>
         </div>
         {loading ? (
           <p role="status" className="py-8 text-center text-base text-muted-foreground">
-            Loading product usage...
+            {t("reports.usage.loading")}
           </p>
         ) : rows.length === 0 ? (
           <EmptyReport icon={<BarChart3 className="size-6" aria-hidden="true" />}>
-            No ingredient usage was found for this date range and storage type.
+            {t("reports.usage.empty")}
           </EmptyReport>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -389,9 +394,9 @@ function ProductUsage({
               {rows.map((row) => (
                 <div key={`${row.storageType}-${row.itemName}`}>
                   <div className="mb-1 flex justify-between gap-3 text-sm">
-                    <span className="truncate font-medium">{row.itemName}</span>
+                    <span className="truncate font-medium">{ingredientName(row.itemName)}</span>
                     <span className="text-muted-foreground">
-                      {row.quantityUsed} {row.unit}
+                      {row.quantityUsed} {unitName(row.unit)}
                     </span>
                   </div>
                   <div className="h-2.5 overflow-hidden rounded-full border border-border bg-muted">
@@ -405,17 +410,17 @@ function ProductUsage({
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <caption className="sr-only">Product usage breakdown by storage type</caption>
+                <caption className="sr-only">{t("reports.usage.tableCaption")}</caption>
                 <thead className="border-b border-border text-foreground">
                   <tr>
                     <th scope="col" className="py-2 pr-3 font-semibold">
-                      Item
+                      {t("reports.item")}
                     </th>
                     <th scope="col" className="py-2 pr-3 font-semibold">
-                      Storage
+                      {t("reports.storage")}
                     </th>
                     <th scope="col" className="py-2 text-right font-semibold">
-                      Used
+                      {t("reports.used")}
                     </th>
                   </tr>
                 </thead>
@@ -425,10 +430,10 @@ function ProductUsage({
                       key={`${row.storageType}-${row.itemName}`}
                       className="border-b border-border last:border-0"
                     >
-                      <td className="py-2 pr-3">{row.itemName}</td>
-                      <td className="py-2 pr-3">{formatStorageType(row.storageType)}</td>
+                      <td className="py-2 pr-3">{ingredientName(row.itemName)}</td>
+                      <td className="py-2 pr-3">{storageName(row.storageType)}</td>
                       <td className="py-2 text-right">
-                        {row.quantityUsed} {row.unit}
+                        {row.quantityUsed} {unitName(row.unit)}
                       </td>
                     </tr>
                   ))}
@@ -455,10 +460,12 @@ function RestockReport({
   onStorageTypeChange: (value: StorageType | "all") => void;
   onGenerate: () => void;
 }) {
+  const { t } = useTranslation();
+  const { ingredientName, storageName, unitName } = useMenuText();
   return (
     <CollapsibleCard
-      title="Restock Report"
-      description="Items below minimum stock, grouped by storage and shelf life"
+      title={t("reports.restock.title")}
+      description={t("reports.restock.description")}
       headingLevel="h3"
       defaultOpen
     >
@@ -470,40 +477,40 @@ function RestockReport({
             onChange={onStorageTypeChange}
           />
           <Button onClick={onGenerate} disabled={loading}>
-            {loading ? "Generating..." : "Generate"}
+            {loading ? t("reports.generating") : t("reports.generate")}
           </Button>
         </div>
         {loading ? (
           <p role="status" className="py-8 text-center text-base text-muted-foreground">
-            Loading restock report...
+            {t("reports.restock.loading")}
           </p>
         ) : rows.length === 0 ? (
           <EmptyReport icon={<PackageSearch className="size-6" aria-hidden="true" />}>
-            No low-stock or soon-to-expire items were found for this storage type.
+            {t("reports.restock.empty")}
           </EmptyReport>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-180 text-left text-sm">
-              <caption className="sr-only">Ingredients requiring restock</caption>
+              <caption className="sr-only">{t("reports.restock.tableCaption")}</caption>
               <thead className="border-b border-border text-foreground">
                 <tr>
                   <th scope="col" className="py-2 pr-3 font-semibold">
-                    Item
+                    {t("reports.item")}
                   </th>
                   <th scope="col" className="py-2 pr-3 font-semibold">
-                    Storage
+                    {t("reports.storage")}
                   </th>
                   <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                    In stock
+                    {t("reports.inStock")}
                   </th>
                   <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                    Minimum
+                    {t("reports.minimum")}
                   </th>
                   <th scope="col" className="py-2 pr-3 font-semibold">
-                    Shelf life
+                    {t("reports.shelfLife")}
                   </th>
                   <th scope="col" className="py-2 text-right font-semibold">
-                    Expires
+                    {t("reports.expires")}
                   </th>
                 </tr>
               </thead>
@@ -513,19 +520,19 @@ function RestockReport({
                     key={`${row.storageType}-${row.itemName}`}
                     className="border-b border-border last:border-0"
                   >
-                    <td className="py-2 pr-3 font-medium">{row.itemName}</td>
-                    <td className="py-2 pr-3">{formatStorageType(row.storageType)}</td>
+                    <td className="py-2 pr-3 font-medium">{ingredientName(row.itemName)}</td>
+                    <td className="py-2 pr-3">{storageName(row.storageType)}</td>
                     <td className="py-2 pr-3 text-right font-semibold text-destructive">
                       <span className="inline-flex items-center gap-1">
                         <AlertTriangle className="size-3.5" aria-hidden="true" />
-                        {row.quantityInStock} {row.unit} (Low)
+                        {t("reports.low", { amount: `${row.quantityInStock} ${unitName(row.unit)}` })}
                       </span>
                     </td>
                     <td className="py-2 pr-3 text-right">
-                      {row.minimumThreshold} {row.unit}
+                      {row.minimumThreshold} {unitName(row.unit)}
                     </td>
-                    <td className="py-2 pr-3">{row.shelfLifeDays} days</td>
-                    <td className="py-2 text-right">{row.expiresOn ?? "Not set"}</td>
+                    <td className="py-2 pr-3">{t("kitchen.days", { count: row.shelfLifeDays })}</td>
+                    <td className="py-2 text-right">{row.expiresOn ?? t("reports.notSet")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -546,6 +553,7 @@ function XReport({
   loading: boolean;
   onGenerate: () => void;
 }) {
+  const { t } = useTranslation();
   const salesByHour = new Map(rows.map((row) => [row.hour, row]));
   const hourlyData = Array.from({ length: 24 }, (_, hour) => {
     const label = `${String(hour).padStart(2, "0")}:00`;
@@ -572,43 +580,40 @@ function XReport({
 
   return (
     <CollapsibleCard
-      title="X-Report"
-      description="Sales per hour for the current day of operation; rerunning does not change data"
+      title={t("reports.x.title")}
+      description={t("reports.x.description")}
       headingLevel="h3"
       defaultOpen
     >
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
-          <span className="text-sm font-medium text-foreground">Operating date: {today()}</span>
+          <span className="text-sm font-medium text-foreground">{t("reports.x.operatingDate", { date: today() })}</span>
           <Button
             variant="secondary"
             onClick={onGenerate}
             disabled={loading}
           >
-            {loading ? "Running..." : "Run X-Report"}
+            {loading ? t("reports.x.running") : t("reports.x.run")}
           </Button>
         </div>
         {loading ? (
           <p role="status" className="py-8 text-center text-base text-muted-foreground">
-            Loading X-report...
+            {t("reports.x.loading")}
           </p>
         ) : rows.length === 0 ? (
           <EmptyReport icon={<BarChart3 className="size-6" aria-hidden="true" />}>
-            No paid orders were found for the current operating date.
+            {t("reports.x.empty")}
           </EmptyReport>
         ) : (
           <div className="overflow-x-auto">
             <svg
               role="img"
-              aria-label="Line chart of sales totals by hour for the current operating date"
+              aria-label={t("reports.x.chartLabel")}
               viewBox={`0 0 ${chart.width} ${chart.height}`}
               className="h-auto min-w-[36rem] w-full text-muted-foreground"
             >
-              <title>Hourly sales</title>
-              <desc>
-                Sales totals for every hour from midnight through 11 PM. Missing hours are shown
-                as zero.
-              </desc>
+              <title>{t("reports.x.chartTitle")}</title>
+              <desc>{t("reports.x.chartDesc")}</desc>
               {Array.from({ length: 5 }, (_, index) => {
                 const value = (maxSales * index) / 4;
                 const y = yFor(value);
@@ -657,7 +662,7 @@ function XReport({
                   fill="var(--primary)"
                 >
                   <title>
-                    {row.hour}: ${row.salesTotal.toFixed(2)}, {row.orderCount} orders
+                    {t("reports.x.pointTooltip", { hour: row.hour, total: `$${row.salesTotal.toFixed(2)}`, count: row.orderCount })}
                   </title>
                 </circle>
               ))}
@@ -681,6 +686,7 @@ function XReport({
 }
 
 export function ManagerReports() {
+  const { t } = useTranslation();
   const currentDate = today();
   const [salesRows, setSalesRows] = useState<SalesReportRow[]>([]);
   const [salesStart, setSalesStart] = useState(currentDate);
@@ -727,7 +733,7 @@ export function ManagerReports() {
       ));
     } catch (error) {
       console.error("Sales report request failed:", error);
-      setReportError(error instanceof Error ? error.message : "Failed to load sales report");
+      setReportError(error instanceof Error ? error.message : i18n.t("reports.sales.loadFailed"));
     }
   }, [requestReport, salesEnd, salesStart]);
 
@@ -744,7 +750,7 @@ export function ManagerReports() {
       ));
     } catch (error) {
       console.error("Product usage report request failed:", error);
-      setReportError(error instanceof Error ? error.message : "Failed to load product usage report");
+      setReportError(error instanceof Error ? error.message : i18n.t("reports.usage.loadFailed"));
     }
   }, [requestReport, usageEnd, usageStart, usageStorage]);
 
@@ -757,7 +763,7 @@ export function ManagerReports() {
       ));
     } catch (error) {
       console.error("Restock report request failed:", error);
-      setReportError(error instanceof Error ? error.message : "Failed to load restock report");
+      setReportError(error instanceof Error ? error.message : i18n.t("reports.restock.loadFailed"));
     }
   }, [requestReport, restockStorage]);
 
@@ -766,7 +772,7 @@ export function ManagerReports() {
       setHourlySalesRows(await requestReport<HourlySalesRow[]>("x", "/reports/x"));
     } catch (error) {
       console.error("X-report request failed:", error);
-      setReportError(error instanceof Error ? error.message : "Failed to load X-report");
+      setReportError(error instanceof Error ? error.message : i18n.t("reports.x.loadFailed"));
     }
   }, [requestReport]);
 
@@ -797,15 +803,15 @@ export function ManagerReports() {
 
   return (
     <CollapsibleCard
-      title="Reports"
-      description="Review sales, usage, restock, and hourly sales reports"
+      title={t("reports.title")}
+      description={t("reports.description")}
       headingLevel="h2"
       defaultOpen
     >
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
-            Reports load automatically and refresh when their criteria change.
+            {t("reports.autoRefresh")}
           </p>
           <Button
             variant="outline"
@@ -816,7 +822,7 @@ export function ManagerReports() {
               className={Object.values(loading).some(Boolean) ? "animate-spin" : ""}
               aria-hidden="true"
             />
-            Refresh reports
+            {t("reports.refreshAll")}
           </Button>
         </div>
         {reportError && (

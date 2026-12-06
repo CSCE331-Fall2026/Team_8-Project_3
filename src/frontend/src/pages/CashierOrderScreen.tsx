@@ -5,7 +5,10 @@ import { useState, useEffect, useRef } from "react";
 import { AlertCircle, ArrowLeft, Check, Minus, Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { toast } from "../components/ui/toast";
+import { useTranslation } from "react-i18next";
 import { apiFetch } from "../lib/api";
+import i18n from "../lib/i18n";
+import { useMenuText } from "../lib/useMenuText";
 import { isEditableTarget } from "../lib/shortcuts";
 import type { DevRole } from "../lib/firebase";
 import {
@@ -86,6 +89,7 @@ function MenuOptionButton({
     disabled: boolean;
     onClick: () => void;
 }) {
+    const { price, itemName } = useMenuText();
     return (
         <Button
             type="button"
@@ -109,10 +113,10 @@ function MenuOptionButton({
             >
                 {isSelected && <Check className="size-3.5" aria-hidden="true" />}
             </span>
-            <span className="min-w-0 flex-1 truncate">{item.menuItemName}</span>
+            <span className="min-w-0 flex-1 truncate">{itemName(item.menuItemName)}</span>
             {item.premiumCharge > 0 && (
                 <span className="ml-auto shrink-0 text-sm text-muted-foreground">
-                    +${item.premiumCharge.toFixed(2)}
+                    +{price(item.premiumCharge)}
                 </span>
             )}
         </Button>
@@ -123,6 +127,8 @@ function MenuOptionButton({
 // LIST OF MENU ITEMS CAN BE FOUND HERE
 
 function CashierOrderScreen({ role }: { role: DevRole }) {
+    const { t } = useTranslation();
+    const { price, itemName, sizeName } = useMenuText();
     const [cart, setCart] = useState<CartItem[]>([]);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
@@ -208,7 +214,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
             })
             .catch((error) => {
                 console.error("Failed to fetch menu:", error);
-                setMenuError("Failed to load menu items.");
+                setMenuError(i18n.t("cashier.menuLoadFailed"));
             });
     }, []);
 
@@ -253,14 +259,14 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
         setSelected([]);
         setMode(null);
         setEditingId(null);
-        setAnnouncement("Order cleared.");
+        setAnnouncement(t("order.announce.cleared"));
     };
 
     const handleBack = () => {
         setMode(null);
         setSelected([]);
         setEditingId(null);
-        setAnnouncement("Returned to meal size selection.");
+        setAnnouncement(t("cashier.announce.returnedToSizes"));
     };
 
     const selectMode = (label: string) => {
@@ -269,21 +275,21 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
             setSelected([]);
         }
         setMode(label);
-        setAnnouncement(`${label} selected. Choose items from the menu.`);
+        setAnnouncement(t("cashier.announce.sizeSelected", { size: sizeName(label) }));
         menuHeadingRef.current?.focus();
     };
 
     const removeFromCart = (id: string) => {
         const line = cart.find((item) => item.id === id);
         if (!line) return;
-        if (!window.confirm(`Remove ${line.name} from the cart?`)) return;
+        if (!window.confirm(t("order.confirm.removeLine", { name: sizeName(line.name) }))) return;
         setCart((prev) => prev.filter((item) => item.id !== id));
         if (editingId === id) {
             setEditingId(null);
             setMode(null);
             setSelected([]);
         }
-        setAnnouncement(`Removed ${line.name} from cart.`);
+        setAnnouncement(t("cashier.announce.removedFromCart", { name: sizeName(line.name) }));
     };
 
     const setQuantity = (id: string, change: number) => {
@@ -306,7 +312,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
         setEditingId(item.id);
         setMode(item.name);
         setSelected(item.items);
-        setAnnouncement(`Editing ${item.name}.`);
+        setAnnouncement(t("cashier.announce.editing", { name: sizeName(item.name) }));
         menuHeadingRef.current?.focus();
     };
 
@@ -322,7 +328,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                 ),
             );
             setEditingId(null);
-            setAnnouncement(`Updated ${mode} in cart.`);
+            setAnnouncement(t("cashier.announce.updatedInCart", { size: sizeName(mode) }));
         } else {
             const item: CartItem = {
                 id: crypto.randomUUID(),
@@ -331,7 +337,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                 items: selected,
             };
             setCart((prev) => [...prev, item]);
-            setAnnouncement(`Added ${mode} to cart.`);
+            setAnnouncement(t("cashier.announce.addedToCart", { size: sizeName(mode) }));
         }
         setMode(null);
         setSelected([]);
@@ -376,19 +382,19 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
 
             if (!res.ok)
                 throw new Error(
-                    await errorMessage(res, `Checkout failed (${res.status})`),
+                    await errorMessage(res, t("order.toast.checkoutFailedStatus", { status: res.status })),
                 );
             await res.json();
             toast.add({
-                title: "Order Placed!",
+                title: t("order.toast.orderPlaced"),
                 type: "success",
             });
-            setAnnouncement("Order placed successfully.");
+            setAnnouncement(t("order.announce.placed"));
             setCart([]);
         } catch (e) {
             console.error("Request failed:", e);
             toast.add({
-                title: e instanceof Error ? e.message : "Checkout failed",
+                title: e instanceof Error ? e.message : t("order.toast.checkoutFailed"),
                 type: "error",
             });
         } finally {
@@ -434,15 +440,10 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
         return () => window.removeEventListener("keydown", handleKeyDown);
     });
 
-    const entreeHeadingSuffix =
-        mode !== null && mode !== "Drink" && Number.isFinite(entreeLimit)
-            ? ` (${selectedEntreeCount} of ${entreeLimit} selected)`
-            : "";
+    const showEntreeCount =
+        mode !== null && mode !== "Drink" && Number.isFinite(entreeLimit);
 
-    const sideHeadingSuffix =
-        mode !== null && mode !== "Drink" && mode !== "Single Item"
-            ? ` (${selectedSideCount} of 1 selected)`
-            : "";
+    const showSideCount = mode !== null && mode !== "Drink" && mode !== "Single Item";
 
     return (
         <main
@@ -461,13 +462,13 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                 className="order-last flex h-1/3 min-h-0 shrink-0 flex-col gap-2 md:order-first md:h-auto md:flex-1 md:gap-3"
             >
                 <h2 id="cashier-cart-heading" className="text-xl font-bold text-foreground">
-                    Cart
+                    {t("cashier.cart")}
                 </h2>
 
                 <Card className="min-h-0 flex-1 overflow-y-auto">
                     {cart.length === 0 ? (
                         <p className="p-4 text-base text-muted-foreground">
-                            Cart is empty
+                            {t("cashier.cartEmpty")}
                         </p>
                     ) : (
                         <ul className="divide-y divide-border">
@@ -484,62 +485,62 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                                     >
                                         <div className="flex min-w-0 flex-col">
                                             <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                                                <span>{item.name}</span>
+                                                <span>{sizeName(item.name)}</span>
                                                 {isEditingItem && (
                                                     <span className="rounded-full bg-primary px-2 py-0.5 text-sm font-semibold text-primary-foreground">
-                                                        Editing
+                                                        {t("cashier.editing")}
                                                     </span>
                                                 )}
                                             </h3>
                                             {item.items.length > 0 && (
                                                 <span className="text-sm text-muted-foreground">
-                                                    {item.items.join(", ")}
+                                                    {item.items.map(itemName).join(", ")}
                                                 </span>
                                             )}
                                             {premiumTotal(item.items) > 0 && (
                                                 <span className="text-sm font-medium text-primary">
-                                                    +${premiumTotal(item.items).toFixed(2)} premium
+                                                    {t("order.premiumAmount", { price: price(premiumTotal(item.items)) })}
                                                 </span>
                                             )}
                                             <span className="text-sm font-medium text-muted-foreground">
-                                                ${unitPrice(item).toFixed(2)}
+                                                {price(unitPrice(item))}
                                             </span>
                                         </div>
                                         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                aria-label={`Edit ${item.name}`}
+                                                aria-label={t("order.editItem", { name: sizeName(item.name) })}
                                                 onClick={() => startEdit(item)}
                                             >
-                                                Edit
+                                                {t("order.edit")}
                                             </Button>
                                             <Button
                                                 variant="destructive"
                                                 size="sm"
-                                                aria-label={`Remove ${item.name} from cart`}
+                                                aria-label={t("cashier.removeFromCart", { name: sizeName(item.name) })}
                                                 onClick={() => removeFromCart(item.id)}
                                             >
-                                                Remove
+                                                {t("order.remove")}
                                             </Button>
                                             <Button
                                                 variant="outline"
                                                 size="icon-sm"
-                                                aria-label={`Decrease quantity of ${item.name}`}
+                                                aria-label={t("order.decreaseQuantity", { name: sizeName(item.name) })}
                                                 onClick={() => setQuantity(item.id, -1)}
                                             >
                                                 <Minus aria-hidden="true" />
                                             </Button>
                                             <span
                                                 className="w-7 text-center text-base font-medium"
-                                                aria-label={`Quantity: ${item.quantity}`}
+                                                aria-label={t("order.quantity", { count: item.quantity })}
                                             >
                                                 {item.quantity}
                                             </span>
                                             <Button
                                                 variant="outline"
                                                 size="icon-sm"
-                                                aria-label={`Increase quantity of ${item.name}`}
+                                                aria-label={t("order.increaseQuantity", { name: sizeName(item.name) })}
                                                 onClick={() => setQuantity(item.id, 1)}
                                             >
                                                 <Plus aria-hidden="true" />
@@ -554,13 +555,13 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
 
                 <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between text-lg font-bold text-foreground">
-                        <span>Total</span>
-                        <span>${total.toFixed(2)}</span>
+                        <span>{t("order.total")}</span>
+                        <span>{price(total)}</span>
                     </div>
                     {premiumCashTotal > 0 && (
                         <div className="flex items-center justify-between text-sm text-muted-foreground">
-                            <span>Includes premium charges</span>
-                            <span>${premiumCashTotal.toFixed(2)}</span>
+                            <span>{t("order.includesPremium")}</span>
+                            <span>{price(premiumCashTotal)}</span>
                         </div>
                     )}
                 </div>
@@ -573,7 +574,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                         disabled={cart.length === 0 && mode === null}
                         onClick={handleClear}
                     >
-                        Clear
+                        {t("order.clear")}
                     </Button>
                     <Button
                         size="lg"
@@ -583,11 +584,11 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                     >
                         {mode === null
                             ? submitting
-                                ? "Placing order..."
-                                : "Check Out"
+                                ? t("order.placingOrder")
+                                : t("order.checkOut")
                             : editingId
-                              ? "Update"
-                              : "Add"}
+                              ? t("cashier.update")
+                              : t("cashier.add")}
                     </Button>
                 </div>
             </section>
@@ -603,7 +604,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                     }`}
                 >
                     <h2 id="cashier-sizes-heading" className="text-xl font-bold text-foreground">
-                        Meal Sizes
+                        {t("order.mealSizes")}
                     </h2>
                     <div className="flex min-h-0 flex-1 flex-col gap-2">
                         {ADD_BUTTONS.map((label, index) => {
@@ -621,10 +622,10 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                                         {isSelected && (
                                             <Check className="size-5 shrink-0" aria-hidden="true" />
                                         )}
-                                        <span>Add {label}</span>
+                                        <span>{t("cashier.addSize", { size: sizeName(label) })}</span>
                                         {isSelected && (
                                             <span className="rounded-full bg-black/20 px-2 py-0.5 text-sm font-medium">
-                                                Selected
+                                                {t("order.selected")}
                                             </span>
                                         )}
                                     </span>
@@ -639,7 +640,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                                         >
                                             Alt+{index + 1}
                                         </kbd>
-                                        <span>${displayPrice.toFixed(2)}</span>
+                                        <span>{price(displayPrice)}</span>
                                     </span>
                                 </Button>
                             );
@@ -661,7 +662,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                             tabIndex={-1}
                             className="text-xl font-bold text-foreground focus:outline-none"
                         >
-                            {mode ? `Menu — ${mode}` : "Menu"}
+                            {mode ? t("cashier.menuFor", { size: sizeName(mode) }) : t("cashier.menu")}
                         </h2>
                         <Button
                             variant="outline"
@@ -670,7 +671,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                             onClick={handleBack}
                         >
                             <ArrowLeft aria-hidden="true" />
-                            Back
+                            {t("order.back")}
                         </Button>
                     </div>
 
@@ -681,7 +682,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                             className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
                         >
                             <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-                            <span>Error: {menuError}</span>
+                            <span>{t("errors.prefix", { message: menuError })}</span>
                         </div>
                     )}
 
@@ -689,14 +690,22 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                         {mode === null && (
                             <CardContent>
                                 <p className="text-base text-muted-foreground">
-                                    Choose an item type to start.
+                                    {t("cashier.chooseType")}
                                 </p>
                             </CardContent>
                         )}
                         {showMainItems && (
                             <>
                                 <CardHeader>
-                                    <CardTitle as="h3">Entrees{entreeHeadingSuffix}</CardTitle>
+                                    <CardTitle as="h3">
+                                        {showEntreeCount
+                                            ? t("cashier.headingCount", {
+                                                  label: t("order.groups.entrees"),
+                                                  selected: selectedEntreeCount,
+                                                  limit: entreeLimit,
+                                              })
+                                            : t("order.groups.entrees")}
+                                    </CardTitle>
                                 </CardHeader>
                                 <CardContent className="flex flex-col gap-2">
                                     {entrees.map((item) => {
@@ -714,7 +723,15 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                                 </CardContent>
 
                                 <CardHeader>
-                                    <CardTitle as="h3">Sides{sideHeadingSuffix}</CardTitle>
+                                    <CardTitle as="h3">
+                                        {showSideCount
+                                            ? t("cashier.headingCount", {
+                                                  label: t("order.groups.sides"),
+                                                  selected: selectedSideCount,
+                                                  limit: 1,
+                                              })
+                                            : t("order.groups.sides")}
+                                    </CardTitle>
                                 </CardHeader>
                                 <CardContent className="flex flex-col gap-2">
                                     {sides.map((item) => {
@@ -735,7 +752,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                         {showAppetizers && (
                             <>
                                 <CardHeader>
-                                    <CardTitle as="h3">Appetizers</CardTitle>
+                                    <CardTitle as="h3">{t("order.groups.appetizers")}</CardTitle>
                                 </CardHeader>
                                 <CardContent className="flex flex-col gap-2">
                                     {appetizers.map((item) => {
@@ -756,7 +773,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                         {showDrinks && (
                             <>
                                 <CardHeader>
-                                    <CardTitle as="h3">Drinks</CardTitle>
+                                    <CardTitle as="h3">{t("order.groups.drinks")}</CardTitle>
                                 </CardHeader>
                                 <CardContent className="flex flex-col gap-2">
                                     {drink.map((item) => {

@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { useTranslation } from "react-i18next";
 import { apiFetch } from "../lib/api";
+import i18n from "../lib/i18n";
+import { useMenuText } from "../lib/useMenuText";
 
 interface Ingredient {
   ingredientId: number;
@@ -17,6 +20,8 @@ interface Ingredient {
 }
 
 function Kitchen() {
+  const { t } = useTranslation();
+  const { ingredientName, storageName, unitName } = useMenuText();
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,7 +37,7 @@ function Kitchen() {
       setIngredients(data);
     } catch (e) {
       console.error("Request failed:", e);
-      setError("Failed to load inventory");
+      setError(i18n.t("kitchen.loadFailed"));
     } finally {
       setIsLoading(false);
     }
@@ -62,14 +67,14 @@ function Kitchen() {
     <main id="main-content" tabIndex={-1} className="min-h-full w-full bg-background p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Kitchen Inventory</h1>
+          <h1 className="text-2xl font-bold text-foreground">{t("kitchen.title")}</h1>
           <p className="text-sm text-muted-foreground">
-            Stock levels, storage, and expiration details
+            {t("kitchen.subtitle")}
           </p>
         </div>
         <Button variant="outline" onClick={fetchIngredients} disabled={isLoading}>
           <RefreshCw className={isLoading ? "animate-spin" : ""} aria-hidden="true" />
-          Refresh
+          {t("kitchen.refresh")}
         </Button>
       </div>
 
@@ -80,23 +85,23 @@ function Kitchen() {
           className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
         >
           <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-          <span>Error: {error}</span>
+          <span>{t("errors.prefix", { message: error })}</span>
         </div>
       )}
 
       <section aria-labelledby="kitchen-summary-heading" className="mb-4 grid gap-4 sm:grid-cols-2">
         <h2 id="kitchen-summary-heading" className="sr-only">
-          Inventory summary
+          {t("kitchen.summary")}
         </h2>
         <Card>
           <CardContent className="pt-0">
-            <p className="text-sm font-medium text-muted-foreground">Total ingredients</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("kitchen.totalIngredients")}</p>
             <p className="mt-1 text-2xl font-bold text-foreground">{ingredients.length}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-0">
-            <p className="text-sm font-medium text-muted-foreground">Low stock items</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("kitchen.lowStockItems")}</p>
             <p
               className={`mt-1 flex items-center gap-2 text-2xl font-bold ${
                 lowStockCount ? "text-destructive" : "text-foreground"
@@ -108,7 +113,7 @@ function Kitchen() {
               <span>{lowStockCount}</span>
               {lowStockCount > 0 && (
                 <span className="rounded-full border border-destructive/40 bg-destructive/10 px-2.5 py-0.5 text-sm font-semibold text-destructive">
-                  Restock needed
+                  {t("kitchen.restockNeeded")}
                 </span>
               )}
             </p>
@@ -118,7 +123,7 @@ function Kitchen() {
 
       <Card>
         <CardHeader>
-          <CardTitle as="h2">Inventory</CardTitle>
+          <CardTitle as="h2">{t("kitchen.inventory")}</CardTitle>
         </CardHeader>
         <CardContent>
           {ingredients.length > 0 && (
@@ -135,43 +140,43 @@ function Kitchen() {
                   >
                     <div>
                       <h3 className="text-base font-semibold text-foreground">
-                        {ingredient.ingredientName}
+                        {ingredientName(ingredient.ingredientName)}
                       </h3>
                       <p className="text-sm capitalize text-muted-foreground">
-                        {ingredient.storageType}
+                        {storageName(ingredient.storageType)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">In stock</p>
+                      <p className="text-sm text-muted-foreground">{t("kitchen.inStock")}</p>
                       <p
                         className={`flex flex-wrap items-center gap-1.5 text-base font-semibold ${
                           isLowStock ? "text-destructive" : "text-foreground"
                         }`}
                       >
                         <span>
-                          {ingredient.quantityInStock} {ingredient.measurementUnits}
+                          {ingredient.quantityInStock} {unitName(ingredient.measurementUnits)}
                         </span>
                         {isLowStock && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-sm font-semibold text-destructive">
                             <AlertTriangle className="size-3.5" aria-hidden="true" />
-                            Low stock
+                            {t("kitchen.lowStock")}
                           </span>
                         )}
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Minimum</p>
+                      <p className="text-sm text-muted-foreground">{t("kitchen.minimum")}</p>
                       <p className="text-base text-foreground">
-                        {ingredient.minQtyOnHand} {ingredient.measurementUnits}
+                        {ingredient.minQtyOnHand} {unitName(ingredient.measurementUnits)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Expires</p>
+                      <p className="text-sm text-muted-foreground">{t("kitchen.expires")}</p>
                       <p className="text-base text-foreground">{ingredient.expiryDate}</p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Shelf life</p>
-                      <p className="text-base text-foreground">{ingredient.shelfLifeDays} days</p>
+                      <p className="text-sm text-muted-foreground">{t("kitchen.shelfLife")}</p>
+                      <p className="text-base text-foreground">{t("kitchen.days", { count: ingredient.shelfLifeDays })}</p>
                     </div>
                   </li>
                 );
@@ -180,7 +185,7 @@ function Kitchen() {
           )}
           {!isLoading && ingredients.length === 0 && !error && (
             <p className="py-8 text-center text-base text-muted-foreground">
-              No inventory items found.
+              {t("kitchen.noItems")}
             </p>
           )}
           {isLoading && ingredients.length === 0 && (
@@ -189,7 +194,7 @@ function Kitchen() {
               aria-live="polite"
               className="py-8 text-center text-base text-muted-foreground"
             >
-              Loading inventory...
+              {t("kitchen.loading")}
             </p>
           )}
         </CardContent>

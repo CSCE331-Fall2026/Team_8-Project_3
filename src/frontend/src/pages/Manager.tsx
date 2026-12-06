@@ -4,7 +4,11 @@ import { ManagerReports } from "../components/ManagerReports";
 import { CollapsibleCard } from "../components/CollapsibleCard";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { apiFetch } from "../lib/api";
+import i18n from "../lib/i18n";
+import { useMenuText } from "../lib/useMenuText";
 
 interface MenuItem {
   menuItemId: number;
@@ -49,13 +53,19 @@ function formatOrderDateTime(timestamp: string) {
   };
 }
 
-function formatPaymentMethod(order: Order) {
-  const paymentMethod = order.paymentMethod.replaceAll("_", " ");
+function formatPaymentMethod(order: Order, t: TFunction) {
+  const paymentMethod = t(`paymentMethod.${order.paymentMethod.toLowerCase()}`, {
+    defaultValue: order.paymentMethod.replaceAll("_", " "),
+  });
   if ((order.rewardsSpent ?? 0) <= 0) return paymentMethod;
-  return order.orderTotal > 0 ? `${paymentMethod} + Rewards` : "Rewards";
+  return order.orderTotal > 0
+    ? t("manager.withRewards", { method: paymentMethod })
+    : t("manager.rewards");
 }
 
 function Manager() {
+  const { t } = useTranslation();
+  const { price, itemName } = useMenuText();
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [prices, setPrices] = useState<Record<number, string>>({});
   const [orders, setOrders] = useState<Order[]>([]);
@@ -77,7 +87,7 @@ function Manager() {
       setPrices(initialPrices);
     } catch (e) {
       console.error("Request failed:", e);
-      setError("Failed to load menu items");
+      setError(i18n.t("manager.menuLoadFailed"));
     }
   }, []);
 
@@ -89,7 +99,7 @@ function Manager() {
       setOrders(data);
     } catch (e) {
       console.error("Request failed:", e);
-      setError("Failed to load orders");
+      setError(i18n.t("manager.ordersLoadFailed"));
     }
   }, [orderCount]);
 
@@ -104,7 +114,7 @@ function Manager() {
     setStatusMessage(null);
     await Promise.all([fetchMenuItems(), fetchOrders()]);
     setIsRefreshing(false);
-    setStatusMessage("Dashboard data refreshed.");
+    setStatusMessage(i18n.t("manager.refreshed"));
   }, [fetchMenuItems, fetchOrders]);
 
   // Alt + R refreshes manager dashboard data
@@ -126,7 +136,7 @@ function Manager() {
   const handleSavePrice = async (menuItem: MenuItem) => {
     const premiumCharge = Number(prices[menuItem.menuItemId]);
     if (Number.isNaN(premiumCharge) || premiumCharge < 0) {
-      setError(`Invalid price for ${menuItem.menuItemName}`);
+      setError(t("manager.invalidPrice", { name: itemName(menuItem.menuItemName) }));
       return;
     }
     setError(null);
@@ -143,11 +153,11 @@ function Manager() {
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
       await fetchMenuItems();
       setStatusMessage(
-        `Saved premium charge of $${premiumCharge.toFixed(2)} for ${menuItem.menuItemName}.`,
+        t("manager.savedPrice", { price: price(premiumCharge), name: itemName(menuItem.menuItemName) }),
       );
     } catch (e) {
       console.error("Request failed:", e);
-      setError(`Failed to update price for ${menuItem.menuItemName}`);
+      setError(t("manager.priceUpdateFailed", { name: itemName(menuItem.menuItemName) }));
     }
   };
 
@@ -157,14 +167,14 @@ function Manager() {
     <main id="main-content" tabIndex={-1} className="min-h-full w-full bg-background p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Manager Dashboard</h1>
+          <h1 className="text-2xl font-bold text-foreground">{t("manager.title")}</h1>
           <p className="text-sm text-muted-foreground">
-            Prices, recent orders, and sales overview
+            {t("manager.subtitle")}
           </p>
         </div>
         <Button variant="outline" onClick={refreshAll} disabled={isRefreshing}>
           <RefreshCw className={isRefreshing ? "animate-spin" : ""} aria-hidden="true" />
-          Refresh
+          {t("manager.refresh")}
         </Button>
       </div>
 
@@ -175,7 +185,7 @@ function Manager() {
           className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
         >
           <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-          <span>Error: {error}</span>
+          <span>{t("errors.prefix", { message: error })}</span>
         </div>
       )}
 
@@ -192,23 +202,23 @@ function Manager() {
 
       <section aria-labelledby="manager-overview-heading" className="mb-4 grid gap-4 sm:grid-cols-3">
         <h2 id="manager-overview-heading" className="sr-only">
-          Sales overview
+          {t("manager.salesOverview")}
         </h2>
         <Card>
           <CardContent className="pt-0">
-            <p className="text-sm font-medium text-muted-foreground">Recent orders</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("manager.recentOrders")}</p>
             <p className="mt-1 text-2xl font-bold text-foreground">{orders.length}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-0">
-            <p className="text-sm font-medium text-muted-foreground">Recent sales</p>
-            <p className="mt-1 text-2xl font-bold text-foreground">${totalSales.toFixed(2)}</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("manager.recentSales")}</p>
+            <p className="mt-1 text-2xl font-bold text-foreground">{price(totalSales)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-0">
-            <p className="text-sm font-medium text-muted-foreground">Priced items</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("manager.pricedItems")}</p>
             <p className="mt-1 text-2xl font-bold text-foreground">{menuItems.length}</p>
           </CardContent>
         </Card>
@@ -219,15 +229,15 @@ function Manager() {
       </div>
 
       <CollapsibleCard
-        title="Menu and Order Management"
-        description="Manage menu item prices and review recent orders"
+        title={t("manager.managementTitle")}
+        description={t("manager.managementDescription")}
         headingLevel="h2"
         defaultOpen
       >
         <div className="grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
           <CollapsibleCard
-            title="Menu Item Prices"
-            description="Update menu item premium charges"
+            title={t("manager.pricesTitle")}
+            description={t("manager.pricesDescription")}
             headingLevel="h3"
             defaultOpen
           >
@@ -242,7 +252,7 @@ function Manager() {
                     htmlFor={`price-${menuItem.menuItemId}`}
                     className="min-w-0 flex-1 truncate text-base font-medium text-foreground"
                   >
-                    {menuItem.menuItemName}
+                    {itemName(menuItem.menuItemName)}
                   </label>
                   <div className="flex items-center gap-1.5">
                     <span className="text-sm font-medium text-muted-foreground" aria-hidden="true">
@@ -258,36 +268,36 @@ function Manager() {
                       onChange={(event) =>
                         handlePriceChange(menuItem.menuItemId, event.target.value)
                       }
-                      aria-label={`${menuItem.menuItemName} premium charge in dollars`}
+                      aria-label={t("manager.priceInputLabel", { name: itemName(menuItem.menuItemName) })}
                     />
                   </div>
                   <Button
                     size="sm"
-                    aria-label={`Save premium charge for ${menuItem.menuItemName}`}
+                    aria-label={t("manager.savePriceFor", { name: itemName(menuItem.menuItemName) })}
                     onClick={() => handleSavePrice(menuItem)}
                   >
-                    Save
+                    {t("manager.save")}
                   </Button>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="py-8 text-center text-base text-muted-foreground">
-              No menu items to show.
+              {t("manager.noMenuItems")}
             </p>
           )}
           </CollapsibleCard>
 
           <CollapsibleCard
-            title="Order History"
-            description="Review the latest customer orders"
+            title={t("manager.historyTitle")}
+            description={t("manager.historyDescription")}
             headingLevel="h3"
             defaultOpen
           >
           <div>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <label htmlFor="order-count" className="text-sm font-medium text-foreground">
-                Number of recent orders
+                {t("manager.orderCount")}
               </label>
               <input
                 id="order-count"
@@ -298,7 +308,7 @@ function Manager() {
                 onChange={(event) => setOrderCount(Math.max(1, Number(event.target.value)))}
               />
               <Button className="ml-auto" variant="secondary" size="sm" onClick={fetchOrders}>
-                Refresh Orders
+                {t("manager.refreshOrders")}
               </Button>
             </div>
 
@@ -313,7 +323,7 @@ function Manager() {
                     >
                       <div>
                         <h4 className="text-base font-semibold text-foreground">
-                          Order #{order.orderId}
+                          {t("manager.orderNumber", { id: order.orderId })}
                         </h4>
                         <time
                           dateTime={createdAt.dateTime}
@@ -323,13 +333,15 @@ function Manager() {
                         </time>
                       </div>
                       <div>
-                        <p className="text-base capitalize text-foreground">{order.orderStatus}</p>
+                        <p className="text-base capitalize text-foreground">
+                          {t(`orderStatus.${order.orderStatus.toLowerCase()}`, { defaultValue: order.orderStatus })}
+                        </p>
                         <p className="text-sm capitalize text-muted-foreground">
-                          {formatPaymentMethod(order)}
+                          {formatPaymentMethod(order, t)}
                         </p>
                       </div>
                       <p className="text-base font-semibold text-foreground sm:text-right">
-                        ${order.orderTotal.toFixed(2)}
+                        {price(order.orderTotal)}
                       </p>
                     </li>
                   );
@@ -337,7 +349,7 @@ function Manager() {
               </ul>
             ) : (
               <p className="py-8 text-center text-base text-muted-foreground">
-                No orders to show.
+                {t("manager.noOrders")}
               </p>
             )}
           </div>
