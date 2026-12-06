@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   AlertTriangle,
   BarChart3,
   PackageSearch,
@@ -63,7 +64,7 @@ const today = () => {
 };
 
 const fieldClass =
-  "h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "min-h-10 rounded-lg border border-input bg-background px-3 py-1.5 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function formatStorageType(storageType: string) {
   return storageType.charAt(0).toUpperCase() + storageType.slice(1);
@@ -186,13 +187,16 @@ function SalesReport({
   }));
   const maximumQuantity = Math.max(0, ...chartData.map((row) => row.quantitySold));
   const axisMaximum = Math.max(4, Math.ceil(maximumQuantity / 4) * 4);
-  const chart = { width: 640, height: 320, left: 64, right: 20, top: 20, bottom: 64 };
+  const chart = { width: 640, height: 336, left: 68, right: 20, top: 28, bottom: 64 };
   const plotWidth = chart.width - chart.left - chart.right;
   const plotHeight = chart.height - chart.top - chart.bottom;
   const categoryWidth = plotWidth / chartData.length;
   const barWidth = categoryWidth * 0.56;
   const yFor = (value: number) =>
     chart.top + plotHeight - (value / axisMaximum) * plotHeight;
+  const salesSummary = chartData
+    .map((row) => `${row.categoryName}: ${row.quantitySold}`)
+    .join(", ");
 
   return (
     <CollapsibleCard
@@ -210,12 +214,16 @@ function SalesReport({
             onStartDateChange={onStartDateChange}
             onEndDateChange={onEndDateChange}
           />
-          <Button onClick={onGenerate} disabled={loading || !startDate || !endDate}>
+          <Button type="button" onClick={onGenerate} disabled={loading || !startDate || !endDate}>
             {loading ? "Generating..." : "Generate"}
           </Button>
         </div>
         {loading ? (
-          <p role="status" className="py-8 text-center text-base text-muted-foreground">
+          <p
+            role="status"
+            aria-live="polite"
+            className="py-8 text-center text-base text-muted-foreground"
+          >
             Loading sales report...
           </p>
         ) : (
@@ -231,14 +239,13 @@ function SalesReport({
             <div className="overflow-x-auto">
               <svg
                 role="img"
-                aria-label="Bar chart of items sold in Bowl, Plate, Bigger Plate, Single, and Soda categories"
+                aria-label={`Bar chart of items sold by category (${salesSummary})`}
                 viewBox={`0 0 ${chart.width} ${chart.height}`}
                 className="h-auto min-w-[32rem] w-full text-muted-foreground"
               >
                 <title>Items sold by category</title>
                 <desc>
-                  The vertical axis shows the number of items sold. The horizontal axis shows Bowl,
-                  Plate, Bigger Plate, Single, and Soda.
+                  Bar chart of items sold by category from {startDate} to {endDate}: {salesSummary}.
                 </desc>
                 {Array.from({ length: 5 }, (_, index) => {
                   const value = (axisMaximum / 4) * index;
@@ -251,13 +258,13 @@ function SalesReport({
                         y1={y}
                         y2={y}
                         stroke="currentColor"
-                        strokeOpacity="0.2"
+                        strokeOpacity="0.3"
                       />
                       <text
                         x={chart.left - 10}
-                        y={y + 4}
+                        y={y + 5}
                         textAnchor="end"
-                        className="fill-current text-xs"
+                        className="fill-current text-sm"
                       >
                         {value}
                       </text>
@@ -306,9 +313,17 @@ function SalesReport({
                       </rect>
                       <text
                         x={x + barWidth / 2}
-                        y={chart.height - 28}
+                        y={Math.max(16, y - 6)}
                         textAnchor="middle"
-                        className="fill-current text-xs"
+                        className="fill-foreground text-sm font-semibold"
+                      >
+                        {row.quantitySold}
+                      </text>
+                      <text
+                        x={x + barWidth / 2}
+                        y={chart.height - 24}
+                        textAnchor="middle"
+                        className="fill-current text-sm"
                       >
                         {row.categoryName}
                       </text>
@@ -317,6 +332,25 @@ function SalesReport({
                 })}
               </svg>
             </div>
+            <table className="sr-only">
+              <caption>
+                Sales report data from {startDate} to {endDate}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Category</th>
+                  <th scope="col">Items sold</th>
+                </tr>
+              </thead>
+              <tbody>
+                {chartData.map((row) => (
+                  <tr key={row.categoryName}>
+                    <td>{row.categoryName}</td>
+                    <td>{row.quantitySold}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
@@ -368,12 +402,16 @@ function ProductUsage({
             value={storageType}
             onChange={onStorageTypeChange}
           />
-          <Button onClick={onGenerate} disabled={loading || !startDate || !endDate}>
+          <Button type="button" onClick={onGenerate} disabled={loading || !startDate || !endDate}>
             {loading ? "Generating..." : "Generate"}
           </Button>
         </div>
         {loading ? (
-          <p role="status" className="py-8 text-center text-base text-muted-foreground">
+          <p
+            role="status"
+            aria-live="polite"
+            className="py-8 text-center text-base text-muted-foreground"
+          >
             Loading product usage...
           </p>
         ) : rows.length === 0 ? (
@@ -469,12 +507,16 @@ function RestockReport({
             value={storageType}
             onChange={onStorageTypeChange}
           />
-          <Button onClick={onGenerate} disabled={loading}>
+          <Button type="button" onClick={onGenerate} disabled={loading}>
             {loading ? "Generating..." : "Generate"}
           </Button>
         </div>
         {loading ? (
-          <p role="status" className="py-8 text-center text-base text-muted-foreground">
+          <p
+            role="status"
+            aria-live="polite"
+            className="py-8 text-center text-base text-muted-foreground"
+          >
             Loading restock report...
           </p>
         ) : rows.length === 0 ? (
@@ -557,7 +599,10 @@ function XReport({
     };
   });
   const maxSales = Math.max(1, ...hourlyData.map((row) => row.salesTotal));
-  const chart = { width: 720, height: 280, left: 64, right: 16, top: 16, bottom: 40 };
+  const totalDaySales = hourlyData.reduce((sum, row) => sum + row.salesTotal, 0);
+  const totalDayOrders = hourlyData.reduce((sum, row) => sum + row.orderCount, 0);
+  const activeHours = hourlyData.filter((row) => row.orderCount > 0 || row.salesTotal > 0);
+  const chart = { width: 720, height: 296, left: 82, right: 20, top: 18, bottom: 46 };
   const plotWidth = chart.width - chart.left - chart.right;
   const plotHeight = chart.height - chart.top - chart.bottom;
   const xFor = (index: number) =>
@@ -581,6 +626,7 @@ function XReport({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
           <span className="text-sm font-medium text-foreground">Operating date: {today()}</span>
           <Button
+            type="button"
             variant="secondary"
             onClick={onGenerate}
             disabled={loading}
@@ -589,7 +635,11 @@ function XReport({
           </Button>
         </div>
         {loading ? (
-          <p role="status" className="py-8 text-center text-base text-muted-foreground">
+          <p
+            role="status"
+            aria-live="polite"
+            className="py-8 text-center text-base text-muted-foreground"
+          >
             Loading X-report...
           </p>
         ) : rows.length === 0 ? (
@@ -597,82 +647,108 @@ function XReport({
             No paid orders were found for the current operating date.
           </EmptyReport>
         ) : (
-          <div className="overflow-x-auto">
-            <svg
-              role="img"
-              aria-label="Line chart of sales totals by hour for the current operating date"
-              viewBox={`0 0 ${chart.width} ${chart.height}`}
-              className="h-auto min-w-[36rem] w-full text-muted-foreground"
-            >
-              <title>Hourly sales</title>
-              <desc>
-                Sales totals for every hour from midnight through 11 PM. Missing hours are shown
-                as zero.
-              </desc>
-              {Array.from({ length: 5 }, (_, index) => {
-                const value = (maxSales * index) / 4;
-                const y = yFor(value);
-                return (
-                  <g key={index}>
-                    <line
-                      x1={chart.left}
-                      x2={chart.width - chart.right}
-                      y1={y}
-                      y2={y}
-                      stroke="currentColor"
-                      strokeOpacity="0.2"
-                    />
-                    <text
-                      x={chart.left - 8}
-                      y={y + 4}
-                      textAnchor="end"
-                      className="fill-current text-[11px]"
-                    >
-                      ${value.toFixed(2)}
-                    </text>
-                  </g>
-                );
-              })}
-              <line
-                x1={chart.left}
-                x2={chart.width - chart.right}
-                y1={chart.top + plotHeight}
-                y2={chart.top + plotHeight}
-                stroke="currentColor"
-              />
-              <polyline
-                points={linePoints}
-                fill="none"
-                stroke="var(--primary)"
-                strokeWidth="3"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-              {hourlyData.map((row, index) => (
-                <circle
-                  key={row.hour}
-                  cx={xFor(index)}
-                  cy={yFor(row.salesTotal)}
-                  r="3"
-                  fill="var(--primary)"
-                >
-                  <title>
-                    {row.hour}: ${row.salesTotal.toFixed(2)}, {row.orderCount} orders
-                  </title>
-                </circle>
-              ))}
-              {[0, 6, 12, 18, 23].map((hour) => (
-                <text
-                  key={hour}
-                  x={xFor(hour)}
-                  y={chart.height - 10}
-                  textAnchor="middle"
-                  className="fill-current text-[11px]"
-                >
-                  {formatHour(hour)}
-                </text>
-              ))}
-            </svg>
+          <div className="grid gap-2">
+            <p className="text-sm text-muted-foreground">
+              Total today: <strong className="text-foreground">${totalDaySales.toFixed(2)}</strong>{" "}
+              across <strong className="text-foreground">{totalDayOrders}</strong> paid{" "}
+              {totalDayOrders === 1 ? "order" : "orders"}.
+            </p>
+            <div className="overflow-x-auto">
+              <svg
+                role="img"
+                aria-label={`Line chart of hourly sales for ${today()}: $${totalDaySales.toFixed(2)} total across ${totalDayOrders} orders`}
+                viewBox={`0 0 ${chart.width} ${chart.height}`}
+                className="h-auto min-w-[36rem] w-full text-muted-foreground"
+              >
+                <title>Hourly sales</title>
+                <desc>
+                  Sales totals for every hour from midnight through 11 PM on {today()}. Total sales
+                  are ${totalDaySales.toFixed(2)} across {totalDayOrders} paid orders.
+                </desc>
+                {Array.from({ length: 5 }, (_, index) => {
+                  const value = (maxSales * index) / 4;
+                  const y = yFor(value);
+                  return (
+                    <g key={index}>
+                      <line
+                        x1={chart.left}
+                        x2={chart.width - chart.right}
+                        y1={y}
+                        y2={y}
+                        stroke="currentColor"
+                        strokeOpacity="0.3"
+                      />
+                      <text
+                        x={chart.left - 8}
+                        y={y + 5}
+                        textAnchor="end"
+                        className="fill-current text-sm"
+                      >
+                        ${value.toFixed(2)}
+                      </text>
+                    </g>
+                  );
+                })}
+                <line
+                  x1={chart.left}
+                  x2={chart.width - chart.right}
+                  y1={chart.top + plotHeight}
+                  y2={chart.top + plotHeight}
+                  stroke="currentColor"
+                />
+                <polyline
+                  points={linePoints}
+                  fill="none"
+                  stroke="var(--primary)"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+                {hourlyData.map((row, index) => (
+                  <circle
+                    key={row.hour}
+                    cx={xFor(index)}
+                    cy={yFor(row.salesTotal)}
+                    r="4"
+                    fill="var(--primary)"
+                  >
+                    <title>
+                      {row.hour}: ${row.salesTotal.toFixed(2)}, {row.orderCount} orders
+                    </title>
+                  </circle>
+                ))}
+                {[0, 6, 12, 18, 23].map((hour) => (
+                  <text
+                    key={hour}
+                    x={xFor(hour)}
+                    y={chart.height - 12}
+                    textAnchor="middle"
+                    className="fill-current text-sm"
+                  >
+                    {formatHour(hour)}
+                  </text>
+                ))}
+              </svg>
+            </div>
+            <table className="sr-only">
+              <caption>Hourly sales breakdown for {today()}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Hour</th>
+                  <th scope="col">Orders</th>
+                  <th scope="col">Sales total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activeHours.map((row) => (
+                  <tr key={row.hour}>
+                    <td>{row.hour}</td>
+                    <td>{row.orderCount}</td>
+                    <td>${row.salesTotal.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
@@ -808,6 +884,7 @@ export function ManagerReports() {
             Reports load automatically and refresh when their criteria change.
           </p>
           <Button
+            type="button"
             variant="outline"
             onClick={() => void generateAllReports()}
             disabled={Object.values(loading).some(Boolean)}
@@ -820,8 +897,13 @@ export function ManagerReports() {
           </Button>
         </div>
         {reportError && (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-            {reportError}
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
+          >
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+            <span>Error: {reportError}</span>
           </div>
         )}
         <div className="grid gap-4 lg:grid-cols-2">

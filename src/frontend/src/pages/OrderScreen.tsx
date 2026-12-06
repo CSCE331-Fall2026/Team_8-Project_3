@@ -1277,15 +1277,28 @@ function OrderScreen({ role }: { role: DevRole }) {
                 {role === "customer" && (
                     <div className="mx-auto w-full max-w-lg px-6 pb-2">
                         {accountLoading ? (
-                            <p role="status" className="text-sm text-muted-foreground">
+                            <p
+                                role="status"
+                                aria-live="polite"
+                                className="text-sm text-muted-foreground"
+                            >
                                 Loading rewards balance...
                             </p>
                         ) : accountError ? (
-                            <p role="alert" className="text-sm font-medium text-destructive">
-                                Rewards balance unavailable: {accountError}
+                            <p
+                                role="alert"
+                                aria-live="assertive"
+                                className="flex items-center gap-1.5 text-sm font-medium text-destructive"
+                            >
+                                <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                                <span>Error: Rewards balance unavailable: {accountError}</span>
                             </p>
                         ) : account ? (
-                            <p role="status" className="text-sm font-medium text-muted-foreground">
+                            <p
+                                role="status"
+                                aria-live="polite"
+                                className="text-sm font-medium text-muted-foreground"
+                            >
                                 Points available: {pointsBalance.toLocaleString()}
                             </p>
                         ) : null}
