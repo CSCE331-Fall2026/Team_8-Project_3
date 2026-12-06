@@ -740,25 +740,43 @@ function XReport({
                 ))}
               </svg>
             </div>
-            <div className="sr-only">
-              <table>
-                <caption>{t("reports.x.tableCaption", { date: today() })}</caption>
-                <thead>
+            {/* Visible breakdown under the chart; only hours with sales are listed */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">{t("reports.x.tableCaption", { date: today() })}</caption>
+                <thead className="border-b border-border text-foreground">
                   <tr>
-                    <th scope="col">{t("reports.x.hour")}</th>
-                    <th scope="col">{t("reports.x.orders")}</th>
-                    <th scope="col">{t("reports.x.salesTotal")}</th>
+                    <th scope="col" className="py-2 pr-3 font-semibold">
+                      {t("reports.x.hour")}
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-semibold">
+                      {t("reports.x.orders")}
+                    </th>
+                    <th scope="col" className="py-2 text-right font-semibold">
+                      {t("reports.x.salesTotal")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {activeHours.map((row) => (
-                    <tr key={row.hour}>
-                      <td>{row.hour}</td>
-                      <td>{row.orderCount}</td>
-                      <td>${row.salesTotal.toFixed(2)}</td>
+                    <tr key={row.hour} className="border-b border-border last:border-0">
+                      <th scope="row" className="py-2 pr-3 font-normal">
+                        {row.hour}
+                      </th>
+                      <td className="py-2 pr-3 text-right">{row.orderCount}</td>
+                      <td className="py-2 text-right">${row.salesTotal.toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>
+                <tfoot className="border-t-2 border-border font-semibold text-foreground">
+                  <tr>
+                    <th scope="row" className="py-2 pr-3">
+                      {t("reports.x.total")}
+                    </th>
+                    <td className="py-2 pr-3 text-right">{totalDayOrders}</td>
+                    <td className="py-2 text-right">${totalDaySales.toFixed(2)}</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </div>

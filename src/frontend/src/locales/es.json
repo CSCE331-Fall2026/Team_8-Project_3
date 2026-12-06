@@ -440,7 +440,8 @@
       "tableCaption": "Desglose de ventas por hora del {{date}}",
       "hour": "Hora",
       "orders": "Pedidos",
-      "salesTotal": "Ventas totales"
+      "salesTotal": "Ventas totales",
+      "total": "Total"
     }
   },
   "profile": {

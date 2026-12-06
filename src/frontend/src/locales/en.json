@@ -368,7 +368,8 @@
       "tableCaption": "Hourly sales breakdown for {{date}}",
       "hour": "Hour",
       "orders": "Orders",
-      "salesTotal": "Sales total"
+      "salesTotal": "Sales total",
+      "total": "Total"
     }
   },
   "profile": {
