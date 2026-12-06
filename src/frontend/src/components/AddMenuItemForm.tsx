@@ -105,6 +105,13 @@ export function AddMenuItemForm({ onCreated }: { onCreated: (name: string) => vo
   };
 
   const selectedCount = Object.keys(recipe).length;
+  // Alphabetical by the name shown, so the order follows the selected language
+  const sortedIngredients = [...ingredients].sort((a, b) =>
+    ingredientName(a.ingredientName).localeCompare(
+      ingredientName(b.ingredientName),
+      i18n.resolvedLanguage,
+    ),
+  );
 
   return (
     <CollapsibleCard
@@ -160,7 +167,7 @@ export function AddMenuItemForm({ onCreated }: { onCreated: (name: string) => vo
             <p className="text-sm text-muted-foreground">{t("addItem.noIngredients")}</p>
           ) : (
             <ul className="grid max-h-80 gap-2 overflow-y-auto rounded-lg border border-border p-2 sm:grid-cols-2">
-              {ingredients.map((ingredient) => {
+              {sortedIngredients.map((ingredient) => {
                 const checked = ingredient.ingredientId in recipe;
                 const label = ingredientName(ingredient.ingredientName);
                 const unit = unitName(ingredient.measurementUnits);

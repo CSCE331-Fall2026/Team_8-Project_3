@@ -152,7 +152,9 @@ export default function UserLayout() {
                     </Button>
                 </nav>
             </header>
-            <div className="min-h-0 flex-1 overflow-auto">
+            {/* relative: absolutely positioned children (sr-only text) stay inside this scroller
+                instead of stretching the whole document and leaving a blank strip below the layout */}
+            <div className="relative min-h-0 flex-1 overflow-auto">
                 <Outlet />
             </div>
             <KeyboardShortcutsDialog
