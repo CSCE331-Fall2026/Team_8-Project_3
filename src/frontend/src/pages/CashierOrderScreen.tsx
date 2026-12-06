@@ -2,7 +2,16 @@
 // cashier. Customer.tsx uses the redesigned OrderScreen.tsx; this file is not that file's
 // ancestor any more, so a change to one does not reach the other.
 import { useState, useEffect, useRef } from "react";
-import { AlertCircle, ArrowLeft, Check, Minus, Plus } from "lucide-react";
+import {
+    AlertCircle,
+    ArrowLeft,
+    Check,
+    ChevronDown,
+    ChevronUp,
+    Minus,
+    Plus,
+    ShoppingCart,
+} from "lucide-react";
 import { Button } from "../components/ui/button";
 import { toast } from "../components/ui/toast";
 import { apiFetch } from "../lib/api";
@@ -124,6 +133,7 @@ function MenuOptionButton({
 
 function CashierOrderScreen({ role }: { role: DevRole }) {
     const [cart, setCart] = useState<CartItem[]>([]);
+    const [cartOpen, setCartOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [selected, setSelected] = useState<string[]>([]);
@@ -174,6 +184,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
         (sum, line) => sum + unitPrice(line) * line.quantity,
         0,
     );
+    const cartItemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
     const premiumCashTotal = cart.reduce(
         (sum, line) => sum + premiumTotal(line.items) * line.quantity,
         0,
@@ -304,6 +315,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
 
     const startEdit = (item: CartItem) => {
         setEditingId(item.id);
+        setCartOpen(false);
         setMode(item.name);
         setSelected(item.items);
         setAnnouncement(`Editing ${item.name}.`);
@@ -311,7 +323,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
     };
 
     const addToCart = async () => {
-        if (mode === null) return;
+        if (mode === null || selected.length === 0) return;
 
         if (editingId) {
             setCart((prev) =>
@@ -322,6 +334,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                 ),
             );
             setEditingId(null);
+            setCartOpen(true);
             setAnnouncement(`Updated ${mode} in cart.`);
         } else {
             const item: CartItem = {
@@ -331,6 +344,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                 items: selected,
             };
             setCart((prev) => [...prev, item]);
+            setCartOpen(true);
             setAnnouncement(`Added ${mode} to cart.`);
         }
         setMode(null);
@@ -385,6 +399,7 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
             });
             setAnnouncement("Order placed successfully.");
             setCart([]);
+            setCartOpen(false);
         } catch (e) {
             console.error("Request failed:", e);
             toast.add({
@@ -421,9 +436,9 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
             if (key === "a" && mode !== null) {
                 event.preventDefault();
                 void addToCart();
-            } else if (key === "c" && mode === null && cart.length > 0 && !submitting) {
+            } else if (key === "c") {
                 event.preventDefault();
-                void handleCheckout();
+                setCartOpen(true);
             } else if (key === "x" && (cart.length > 0 || mode !== null)) {
                 event.preventDefault();
                 handleClear();
@@ -448,154 +463,172 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
         <main
             id="main-content"
             tabIndex={-1}
-            className="theme-panda flex h-full w-full flex-col gap-4 bg-background p-4 md:flex-row"
+            className="theme-panda flex h-full w-full flex-col gap-3 bg-background p-4"
         >
             <h1 className="sr-only">Cashier Register</h1>
             <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
                 {announcement}
             </div>
 
-            {/* Cart: bottom third on mobile, left column on desktop */}
             <section
                 aria-labelledby="cashier-cart-heading"
-                className="order-last flex h-1/3 min-h-0 shrink-0 flex-col gap-2 md:order-first md:h-auto md:flex-1 md:gap-3"
+                className="relative z-20 shrink-0"
             >
-                <h2 id="cashier-cart-heading" className="text-xl font-bold text-foreground">
-                    Cart
-                </h2>
-
-                <Card className="min-h-0 flex-1 overflow-y-auto">
-                    {cart.length === 0 ? (
-                        <p className="p-4 text-base text-muted-foreground">
-                            Cart is empty
-                        </p>
+                <Button
+                    id="cashier-cart-heading"
+                    type="button"
+                    variant="outline"
+                    aria-expanded={cartOpen}
+                    aria-controls="cashier-cart-panel"
+                    aria-label={`Cart, ${cartItemCount} items, $${total.toFixed(2)}${cartOpen ? ", expanded" : ", collapsed"}`}
+                    className="w-full justify-between bg-card px-4 py-3 text-base"
+                    onClick={() => setCartOpen((open) => !open)}
+                >
+                    <span className="flex items-center gap-2">
+                        <ShoppingCart aria-hidden="true" />
+                        <span className="font-bold">Cart</span>
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-sm font-semibold text-foreground">
+                            {cartItemCount}
+                        </span>
+                        <span className="font-semibold">${total.toFixed(2)}</span>
+                    </span>
+                    {cartOpen ? (
+                        <ChevronUp aria-hidden="true" />
                     ) : (
-                        <ul className="divide-y divide-border">
-                            {cart.map((item) => {
-                                const isEditingItem = editingId === item.id;
-                                return (
-                                    <li
-                                        key={item.id}
-                                        className={`flex flex-wrap items-center justify-between gap-2 p-3 ${
-                                            isEditingItem
-                                                ? "border-l-4 border-l-primary bg-muted"
-                                                : ""
-                                        }`}
-                                    >
-                                        <div className="flex min-w-0 flex-col">
-                                            <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                                                <span>{item.name}</span>
-                                                {isEditingItem && (
-                                                    <span className="rounded-full bg-primary px-2 py-0.5 text-sm font-semibold text-primary-foreground">
-                                                        Editing
+                        <ChevronDown aria-hidden="true" />
+                    )}
+                </Button>
+
+                {cartOpen && (
+                    <Card
+                        id="cashier-cart-panel"
+                        aria-labelledby="cashier-cart-heading"
+                        className="absolute left-0 right-0 top-full z-30 mt-2 max-h-[min(65vh,36rem)] overflow-hidden bg-card shadow-2xl"
+                    >
+                        <div className="min-h-0 overflow-y-auto">
+                            {cart.length === 0 ? (
+                                <p className="p-4 text-base text-muted-foreground">
+                                    Cart is empty
+                                </p>
+                            ) : (
+                                <ul className="divide-y divide-border">
+                                    {cart.map((item) => {
+                                        const isEditingItem = editingId === item.id;
+                                        return (
+                                            <li
+                                                key={item.id}
+                                                className={`flex flex-wrap items-center justify-between gap-2 p-3 ${
+                                                    isEditingItem
+                                                        ? "border-l-4 border-l-primary bg-muted"
+                                                        : ""
+                                                }`}
+                                            >
+                                                <div className="flex min-w-0 flex-col">
+                                                    <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                                                        <span>{item.name}</span>
+                                                        {isEditingItem && (
+                                                            <span className="rounded-full bg-primary px-2 py-0.5 text-sm font-semibold text-primary-foreground">
+                                                                Editing
+                                                            </span>
+                                                        )}
+                                                    </h3>
+                                                    {item.items.length > 0 && (
+                                                        <span className="text-sm text-muted-foreground">
+                                                            {item.items.join(", ")}
+                                                        </span>
+                                                    )}
+                                                    {premiumTotal(item.items) > 0 && (
+                                                        <span className="text-sm font-medium text-primary">
+                                                            +${premiumTotal(item.items).toFixed(2)} premium
+                                                        </span>
+                                                    )}
+                                                    <span className="text-sm font-medium text-muted-foreground">
+                                                        ${unitPrice(item).toFixed(2)} each
                                                     </span>
-                                                )}
-                                            </h3>
-                                            {item.items.length > 0 && (
-                                                <span className="text-sm text-muted-foreground">
-                                                    {item.items.join(", ")}
-                                                </span>
-                                            )}
-                                            {premiumTotal(item.items) > 0 && (
-                                                <span className="text-sm font-medium text-primary">
-                                                    +${premiumTotal(item.items).toFixed(2)} premium
-                                                </span>
-                                            )}
-                                            <span className="text-sm font-medium text-muted-foreground">
-                                                ${unitPrice(item).toFixed(2)}
-                                            </span>
-                                        </div>
-                                        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                aria-label={`Edit ${item.name}`}
-                                                onClick={() => startEdit(item)}
-                                            >
-                                                Edit
-                                            </Button>
-                                            <Button
-                                                variant="destructive"
-                                                size="sm"
-                                                aria-label={`Remove ${item.name} from cart`}
-                                                onClick={() => removeFromCart(item.id)}
-                                            >
-                                                Remove
-                                            </Button>
-                                            <Button
-                                                variant="outline"
-                                                size="icon-sm"
-                                                aria-label={`Decrease quantity of ${item.name}`}
-                                                onClick={() => setQuantity(item.id, -1)}
-                                            >
-                                                <Minus aria-hidden="true" />
-                                            </Button>
-                                            <span
-                                                className="w-7 text-center text-base font-medium"
-                                                aria-label={`Quantity: ${item.quantity}`}
-                                            >
-                                                {item.quantity}
-                                            </span>
-                                            <Button
-                                                variant="outline"
-                                                size="icon-sm"
-                                                aria-label={`Increase quantity of ${item.name}`}
-                                                onClick={() => setQuantity(item.id, 1)}
-                                            >
-                                                <Plus aria-hidden="true" />
-                                            </Button>
-                                        </div>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
-                </Card>
-
-                <div className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between text-lg font-bold text-foreground">
-                        <span>Total</span>
-                        <span>${total.toFixed(2)}</span>
-                    </div>
-                    {premiumCashTotal > 0 && (
-                        <div className="flex items-center justify-between text-sm text-muted-foreground">
-                            <span>Includes premium charges</span>
-                            <span>${premiumCashTotal.toFixed(2)}</span>
+                                                </div>
+                                                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        aria-label={`Edit ${item.name}`}
+                                                        onClick={() => startEdit(item)}
+                                                    >
+                                                        Edit
+                                                    </Button>
+                                                    <Button
+                                                        variant="destructive"
+                                                        size="sm"
+                                                        aria-label={`Remove ${item.name} from cart`}
+                                                        onClick={() => removeFromCart(item.id)}
+                                                    >
+                                                        Remove
+                                                    </Button>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon-sm"
+                                                        aria-label={`Decrease quantity of ${item.name}`}
+                                                        onClick={() => setQuantity(item.id, -1)}
+                                                    >
+                                                        <Minus aria-hidden="true" />
+                                                    </Button>
+                                                    <span
+                                                        className="w-7 text-center text-base font-medium"
+                                                        aria-label={`Quantity: ${item.quantity}`}
+                                                    >
+                                                        {item.quantity}
+                                                    </span>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon-sm"
+                                                        aria-label={`Increase quantity of ${item.name}`}
+                                                        onClick={() => setQuantity(item.id, 1)}
+                                                    >
+                                                        <Plus aria-hidden="true" />
+                                                    </Button>
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
                         </div>
-                    )}
-                </div>
 
-                <div className="flex gap-2">
-                    <Button
-                        variant="outline"
-                        size="lg"
-                        className="flex-1"
-                        disabled={cart.length === 0 && mode === null}
-                        onClick={handleClear}
-                    >
-                        Clear
-                    </Button>
-                    <Button
-                        size="lg"
-                        className="flex-1"
-                        disabled={mode === null && (cart.length === 0 || submitting)}
-                        onClick={mode === null ? handleCheckout : addToCart}
-                    >
-                        {mode === null
-                            ? submitting
-                                ? "Placing order..."
-                                : "Check Out"
-                            : editingId
-                              ? "Update"
-                              : "Add"}
-                    </Button>
-                </div>
+                        <div className="flex flex-col gap-1 border-t border-border bg-card p-3">
+                            <div className="flex items-center justify-between text-lg font-bold text-foreground">
+                                <span>Total</span>
+                                <span>${total.toFixed(2)}</span>
+                            </div>
+                            {premiumCashTotal > 0 && (
+                                <div className="flex items-center justify-between text-sm text-muted-foreground">
+                                    <span>Includes premium charges</span>
+                                    <span>${premiumCashTotal.toFixed(2)}</span>
+                                </div>
+                            )}
+                            <div className="mt-2 flex gap-2">
+                                <Button
+                                    variant="outline"
+                                    size="lg"
+                                    className="flex-1"
+                                    disabled={cart.length === 0 && mode === null}
+                                    onClick={handleClear}
+                                >
+                                    Clear
+                                </Button>
+                                <Button
+                                    size="lg"
+                                    className="flex-1"
+                                    disabled={cart.length === 0 || submitting}
+                                    onClick={() => void handleCheckout()}
+                                >
+                                    {submitting ? "Placing order..." : "Check Out"}
+                                </Button>
+                            </div>
+                        </div>
+                    </Card>
+                )}
             </section>
 
-            {/* Top two-thirds on mobile; on desktop this wrapper disappears (md:contents)
-            so the add buttons and menu become columns 2 and 3 */}
-            <div className="flex min-h-0 flex-[2] flex-col gap-2 md:contents">
-                {/* Add buttons: hidden on mobile once one is chosen */}
+            <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row">
                 <section
                     aria-labelledby="cashier-sizes-heading"
                     className={`min-h-0 flex-1 flex-col gap-2 ${
@@ -647,7 +680,6 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                     </div>
                 </section>
 
-                {/* Menu: hidden on mobile until an add button is chosen */}
                 <section
                     aria-labelledby="cashier-menu-heading"
                     className={`min-h-0 flex-1 flex-col gap-2 ${
@@ -775,6 +807,16 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
                             </>
                         )}
                     </Card>
+                    {mode !== null && (
+                        <Button
+                            size="lg"
+                            className="w-full"
+                            disabled={selected.length === 0}
+                            onClick={() => void addToCart()}
+                        >
+                            {editingId ? "Update cart" : "Add to cart"}
+                        </Button>
+                    )}
                 </section>
             </div>
         </main>

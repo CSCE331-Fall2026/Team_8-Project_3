@@ -46,7 +46,7 @@ function shortcutsForPath(pathname: string): ShortcutGroup[] {
         items: [
           { keys: ["Alt + 1", "…", "Alt + 5"], description: "Select meal size (Bowl, Plate, Bigger Plate, Single Item, Drink)" },
           { keys: ["Alt + A"], description: "Add or update the selected meal in the cart" },
-          { keys: ["Alt + C"], description: "Check out the current order" },
+          { keys: ["Alt + C"], description: "Open the cart" },
           { keys: ["Alt + X"], description: "Clear the current order" },
           { keys: ["Esc"], description: "Cancel current meal selection or edit" },
         ],

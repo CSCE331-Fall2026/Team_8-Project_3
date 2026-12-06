@@ -2,10 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import {
   ManagerReports,
-  type HourlySalesRow,
-  type ProductUsageRow,
-  type RestockReportRow,
-  type SalesReportRow,
 } from "../components/ManagerReports";
 import { CollapsibleCard } from "../components/CollapsibleCard";
 import { Button } from "../components/ui/button";
