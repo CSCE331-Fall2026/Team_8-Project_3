@@ -75,3 +75,16 @@
     - (This is kinda generalizing the whole conversation) Fix the manager view and debug the reports, restructure the UI, and change payment methods. Fix points based ordering in customer view to be dynamically done based on the price, and add a cart; also, change the drink animation to not include a plate.
 - **Output:**
     - page updated with corrections.
+
+## Session log 12/03 – 12/06
+### 2. Translation feature (react-i18next)
+- **Prompts:**
+  - Go over what translation needs to cover and the options for it
+  - Go through setup step by step, then write the `t()` conversions into each page
+- **Output:**
+  - Compared static i18n, the Google Translate API, a hybrid approach and the website widget. The team chose static translation files with `react-i18next`.
+  - **Setup:** installed `i18next`, `react-i18next` and the language detector, added `resolveJsonModule`, created `src/lib/i18n.ts` and `src/locales/en.json` / `es.json`, and added a `LanguageSwitcher` to the header and login page, with `<html lang>` kept in sync.
+  - **Page conversions:** `UserLayout`, `Login`, `OrderScreen`, `CashierOrderScreen`, `Kitchen`, `Manager`, `ManagerReports`, `Profile`, `KeyboardShortcutsDialog`, `RequireRole`, `App` (browser tab titles) and `MealPreview` (screen-reader description).
+  - **Database values:** menu items, ingredients and units are translated only when displayed, through `useMenuText` helpers that look up the English database name in `es.json` and fall back to the English name. Code logic (selections, cart, combo IDs, 3D models) still uses the English values.
+  - **Other patterns:** plurals (`_one` / `_other`), interpolation for sentences with names or counts, Firebase errors translated by error code, and `i18n.t` instead of `t` inside data-loading effects so switching language doesn't refetch data.
+  - **Other decisions:** no currency or time conversion, unit names stay singular, and keyboard key names stay in English.
