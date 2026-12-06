@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { useTranslation } from "react-i18next";
 import { apiFetch } from "../lib/api";
 import i18n from "../lib/i18n";
 import { useMenuText } from "../lib/useMenuText";
+
+type SortOption = "name" | "expiry" | "storage";
 
 interface Ingredient {
   ingredientId: number;
@@ -25,6 +27,7 @@ function Kitchen() {
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sortBy, setSortBy] = useState<SortOption>("name");
 
   const fetchIngredients = useCallback(async () => {
     setIsLoading(true);
@@ -58,6 +61,26 @@ function Kitchen() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [fetchIngredients]);
+
+  // Names and storage types sort by the text shown, so the order follows the selected language
+  const locale = i18n.resolvedLanguage;
+  const byName = (a: Ingredient, b: Ingredient) =>
+    ingredientName(a.ingredientName).localeCompare(ingredientName(b.ingredientName), locale);
+  const sortedIngredients = [...ingredients].sort((a, b) => {
+    if (sortBy === "expiry") {
+      // Expiry text has the same format for every row, so comparing it as text sorts by date; missing dates go last
+      if (!a.expiryDate || !b.expiryDate) {
+        return a.expiryDate ? -1 : b.expiryDate ? 1 : byName(a, b);
+      }
+      return a.expiryDate.localeCompare(b.expiryDate) || byName(a, b);
+    }
+    if (sortBy === "storage") {
+      return (
+        storageName(a.storageType).localeCompare(storageName(b.storageType), locale) || byName(a, b)
+      );
+    }
+    return byName(a, b);
+  });
 
   const lowStockCount = ingredients.filter(
     (ingredient) => ingredient.quantityInStock <= ingredient.minQtyOnHand,
@@ -124,11 +147,25 @@ function Kitchen() {
       <Card>
         <CardHeader>
           <CardTitle as="h2">{t("kitchen.inventory")}</CardTitle>
+          <CardAction>
+            <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+              {t("kitchen.sortBy")}
+              <select
+                className="min-h-10 rounded-lg border border-input bg-background px-3 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as SortOption)}
+              >
+                <option value="name">{t("kitchen.sortName")}</option>
+                <option value="expiry">{t("kitchen.sortExpiry")}</option>
+                <option value="storage">{t("kitchen.sortStorage")}</option>
+              </select>
+            </label>
+          </CardAction>
         </CardHeader>
         <CardContent>
           {ingredients.length > 0 && (
             <ul className="grid gap-2">
-              {ingredients.map((ingredient) => {
+              {sortedIngredients.map((ingredient) => {
                 const isLowStock = ingredient.quantityInStock <= ingredient.minQtyOnHand;
 
                 return (
