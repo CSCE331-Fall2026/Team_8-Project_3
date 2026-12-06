@@ -68,3 +68,9 @@
     - Edit the cashier and customer order screens to match the database schema logically: a la carte allows adding only one of app entree or side, drink is only drink. Also make sure to handle adding more than one item of each entree to combos that support it.
 - **Output:**
     - page updated with corrections.
+
+## Session log 12/5
+- **Prompts:** 
+    - To the cashier view, can you add a cart that basically takes the items the users purchase and stores it in a menu that's like on top of the rest of the view, which can be collapsed. Also allow users to edit or remove the orders already in cart. Then, move the check out to the cart and add a add to cart to the ordering screen.
+- **Output:**
+    - page updated with corrections.
