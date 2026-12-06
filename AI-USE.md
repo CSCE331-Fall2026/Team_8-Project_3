@@ -80,6 +80,8 @@
 - **Prompts:**
   - Go over what translation needs to cover and the options for it
   - Go through setup step by step, then write the `t()` conversions into each page
+  - Add a menu item from the manager view, with selection of the ingredients it is made of
+  - Add the ability to restock inventory where adding quantity resets the expiry date
 - **Output:**
   - Compared static i18n, the Google Translate API, a hybrid approach and the website widget. The team chose static translation files with `react-i18next`.
   - **Setup:** installed `i18next`, `react-i18next` and the language detector, added `resolveJsonModule`, created `src/lib/i18n.ts` and `src/locales/en.json` / `es.json`, and added a `LanguageSwitcher` to the header and login page, with `<html lang>` kept in sync.
@@ -87,3 +89,9 @@
   - **Database values:** menu items, ingredients and units are translated only when displayed, through `useMenuText` helpers that look up the English database name in `es.json` and fall back to the English name. Code logic (selections, cart, combo IDs, 3D models) still uses the English values.
   - **Other patterns:** plurals (`_one` / `_other`), interpolation for sentences with names or counts, Firebase errors translated by error code, and `i18n.t` instead of `t` inside data-loading effects so switching language doesn't refetch data.
   - **Other decisions:** no currency or time conversion, unit names stay singular, and keyboard key names stay in English.
+  - A `CreateMenuItemRequest` and `RecipeIngredient` request model.
+  - A transactional `insertMenuItem` that saves the item and its `menu_item_details` together and rolls back on any failure.
+  - Validation in `MenuService`: required name, a 50-character limit, type, a non-negative charge, at least one ingredient listed once with a positive quantity, and no duplicate names.
+  - an `AddMenuItemForm` component on the manager page with name, type and premium charge fields, plus an ingredient checklist with a quantity for each selected ingredient. All text is translated, including ingredient names and units, and new `menuTypes` / `addItem` keys were added to both JSON files.
+  - `POST /ingredients/{id}/restock` (manager only) with a `RestockRequest`. A single `UPDATE` adds to the stock and sets `expiry_date = now() + shelf_life_days` (14 days if it isn't set), so an order placed at the same time isn't overwritten. It returns 400 for a quantity that isn't positive and 404 for an unknown ingredient.
+  - a `RestockInventory` card on the manager page listing each ingredient with its storage type, stock, low-stock badge, minimum and expiry, and an amount field and Restock button per row. The row updates from the server's response, messages appear inside the card, and new `restockInventory` keys were added to both JSON files.
