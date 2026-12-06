@@ -4,8 +4,7 @@ Team 8's website project for Panda Express targeted towards the public. Using ou
 
 ## Live Links
 - **Deployed app:** https://team-8-project-3-1.onrender.com
-- **Java API docs:** [Javadocs](https://csce331-fall2026.github.io/Team_8-Project_3/)
-- **Documentation:** GitHub README (This file)
+- **Documentation:** [Javadocs](https://csce331-fall2026.github.io/Team_8-Project_3/)
 - **Project board (backlog + burn-up):** [GitHub Projects URL](https://github.com/orgs/CSCE331-Fall2026/projects/14)
 
 ## Roles
@@ -28,6 +27,7 @@ Team 8's website project for Panda Express targeted towards the public. Using ou
 - **Database:** PostgreSQL on GCP CloudSQL
 - **Hosting service:** Render (backend Web Service + frontend Static Site)
 - **Authentication:** Firebase
+- **Translation:** Google Cloud Translation API, called through the backend
 
 ## Style Guide
 
@@ -72,8 +72,6 @@ The frontend calls the backend at `http://localhost:8080` unless `VITE_API_URL` 
 ## Back-End: Compile and Run
 The back end lives in `src/backend` (Java 25, Maven, Javalin on port 8080).
 
-Javadocs are generated and published to [GitHub Pages](https://csce331-fall2026.github.io/Team_8-Project_3/) when changes are pushed to `main` or `deployment`. To enable the first deployment, a repository admin must set **Settings > Pages > Build and deployment > Source** to **GitHub Actions**.
-
 ### Setup
 1. Install JDK 25.
 2. Copy `src/backend/db.properties.example` to `src/backend/db.properties` and fill in the credentials. The URL must be a JDBC URL (`jdbc:postgresql://<host>:5432/<db>`). `db.properties` is gitignored, so do not commit it.
@@ -81,7 +79,33 @@ Javadocs are generated and published to [GitHub Pages](https://csce331-fall2026.
    FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
    FIREBASE_PROJECT_ID=team8project3-2f2ac
 
-Instead of `db.properties`, you can set the `DB_URL`, `DB_USER` and `DB_PASSWORD` environment variables, which take priority. The backend also reads `PORT` (default `8080`) and `CORS_ORIGINS`, a comma-separated list of frontend origins allowed in addition to `http://localhost:5173`. `IMAGE_BASE_URL` sets where menu and combo images are served from and defaults to `https://storage.googleapis.com/team8project3`.
+Instead of `db.properties`, you can set the `DB_URL`, `DB_USER` and `DB_PASSWORD` environment variables, which take priority. The backend also reads `PORT` (default `8080`) and `CORS_ORIGINS`, a comma-separated list of frontend origins allowed in addition to `http://localhost:5173`. `IMAGE_BASE_URL` sets where menu and combo images are served from and defaults to `https://storage.googleapis.com/team8project3`. `GOOGLE_TRANSLATE_API_KEY` (or `translateApiKey` in `db.properties`) is the translation service key; see [Translation](#translation). The backend starts without it, but every language except English fails to load.
+
+### Translation
+Interfaces are translated by a third-party service, Google Cloud Translation. `src/frontend/src/locales/en.json` is the only hand-written language file; every other language is translated from it at runtime.
+
+**How it works:**
+- The language switcher lists every language the service supports (`GET /translate/languages`), each shown in its own language.
+- Choosing a language sends all of `en.json` to `POST /translate` in one request. The frontend keeps the result in localStorage and reuses it until `en.json` changes.
+- Text from the database (menu item, ingredient and unit names) is translated the same way, in batches, when it is first shown. New menu items need no extra work.
+- The backend checks the `translations` table first and sends only text it hasn't seen before to Google, then saves the results. Each English string is paid for once per language. To fix a bad translation, `UPDATE` its row; Google is never asked about that text again.
+- `{{placeholders}}` and `<strong>` tags are protected so the service doesn't translate them. Code logic (cart, combo IDs, 3D recipes) always uses the English names.
+
+**Setup:**
+1. In the Google Cloud console, enable **Cloud Translation API** (APIs & Services > Library).
+2. Create an API key (APIs & Services > Credentials > Create credentials > API key). Under API restrictions, restrict it to Cloud Translation API.
+3. Add `translateApiKey=<key>` to `src/backend/db.properties`, or set `GOOGLE_TRANSLATE_API_KEY`.
+4. For an existing database, create the cache table once (it is also in `scripts/create_tables.sql`). It starts empty and fills itself:
+   ```sql
+   CREATE TABLE translations (
+       source_text TEXT NOT NULL,
+       target_lang VARCHAR(10) NOT NULL,
+       translated TEXT NOT NULL,
+       PRIMARY KEY (source_text, target_lang)
+   );
+   ```
+
+**Cost:** the first 500,000 characters a month are free. All of `en.json` is about 11,000 characters per language, and the cache means each string is only sent once. To make sure nothing is ever charged, lower the **v2 and v3 general model characters per day** quota (Cloud Translation API > Quotas & system limits), for example to 50,000. Because the translation routes are public (the login page needs them), each request is also capped at 1,000 texts and 50,000 characters.
 
 ### Running the Firebase emulator
 **Terminal 1: Firebase Auth emulator.** Leave it running.
@@ -112,7 +136,7 @@ A successful start prints Javalin's startup output. If the database connection f
 ## Deploying to Render
 Before deploying the rewards update to an existing database, run `src/backend/scripts/rewards_points_v2.sql` once. It resets existing rewards balances, updates redemption costs, and sets the A la carte price used by order checkout. Do not rerun it after customers start earning new points.
 
-**Backend:** New > Web Service, Language **Docker**, Root Directory `src/backend` (it contains the `Dockerfile`). In Environment, set `DB_URL` (add `?sslmode=require` if the database requires SSL), `DB_USER`, `DB_PASSWORD`, and `CORS_ORIGINS` set to the frontend's `https://….onrender.com` URL. Render supplies `PORT`.
+**Backend:** New > Web Service, Language **Docker**, Root Directory `src/backend` (it contains the `Dockerfile`). In Environment, set `DB_URL` (add `?sslmode=require` if the database requires SSL), `DB_USER`, `DB_PASSWORD`, `GOOGLE_TRANSLATE_API_KEY`, and `CORS_ORIGINS` set to the frontend's `https://….onrender.com` URL. Render supplies `PORT`.
 
 **Frontend:** New > Static Site, Root Directory `src/frontend`, Build Command `npm install && npm run build`, Publish Directory `dist`. Set the environment variable `VITE_API_URL` to the backend's `https://….onrender.com` URL. Under Redirects/Rewrites, add a rewrite from `/*` to `/index.html` so routes like `/cashier` work on refresh.
 
@@ -201,7 +225,7 @@ POST /menu (token required, role: manager):
 
 The item and its recipe (`menu_item_details`) are saved together in one transaction, so an ingredient that does not exist fails the whole request and nothing is created. `menuItemType` is one of `ENTREE`, `SIDE`, `APPETIZER` or `DRINK`. `ingredients` must list at least one ingredient, each once, with a quantity per serving greater than 0. The premium reward cost is calculated by the server (10 points per dollar of premium charge). Expected: 201 with the new item. 400 for a missing name, a name already on the menu (case-insensitive, since the frontend matches items and translations by name), a negative premium charge, an empty or duplicated ingredient list, or an unknown ingredient id.
 
-New items have no image (`imageUrl: null`) and show their English name in every language until a Spanish name is added to `src/frontend/src/locales/es.json` under `menu`.
+New items have no image (`imageUrl: null`). Their names are translated automatically by the translation service like the rest of the menu.
 
 6. Restock an ingredient
 
@@ -211,6 +235,38 @@ POST /ingredients/{ingredientId}/restock (token required, role: manager):
 ```
 
 Adds `quantity` to the current stock and sets the expiry date to today plus the ingredient's `shelf_life_days` (14 if it is not set). The update happens in one statement, so an order placed at the same time is not overwritten. Expected: 200 with the updated ingredient, 400 if `quantity` is missing or not greater than 0, and 404 for an unknown ingredient.
+
+7. Get your own order history
+
+GET /orders/mine?n=20 (token required, role: customer)
+
+Returns the signed-in customer's orders, newest first. `n` defaults to 20 and must be between 1 and 100. Each order includes its lines, with the items in each line repeated once per serving:
+```json
+[
+    {
+        "orderId": 1234,
+        "createdAt": "2026-12-05 14:03:22.123-06",
+        "orderStatus": "paid",
+        "orderTotal": 12.5,
+        "rewardsEarned": 13,
+        "rewardsSpent": 0,
+        "lines": [
+            { "comboName": "Plate", "quantity": 1, "paidWithRewards": false, "items": ["Orange Chicken", "Beijing Beef", "Chow Mein"] }
+        ]
+    }
+]
+```
+
+Expected: 200 (an empty list if the customer has no orders), 400 if `n` is out of range, and 403 for any role other than customer.
+
+8. Translate text
+
+POST /translate (no token):
+```json
+{ "target": "es", "texts": ["Add to cart", "Order #<span translate=\"no\">{{id}}</span>"] }
+```
+
+Texts are HTML, and the translations come back in the same order: `{ "translations": ["Añadir a la cesta", "Pedido n.º <span translate=\"no\">{{id}}</span>"] }`. Text inside `<span translate="no">` is left unchanged. `target` must be a code from `GET /translate/languages`, which returns `[{ "code": "es", "name": "Spanish" }, …]`. Expected: 200, 400 for an unsupported language or more than 1,000 texts or 50,000 characters, 502 if Google returns an error, and 503 if the API key is not configured.
 
 ## Current Route RBAC Scheme:
 | Area | Allowed |
@@ -225,9 +281,11 @@ Adds `quantity` to the current stock and sets the expiry date to today plus the 
 | `GET /reports/sales`, `/reports/product-usage`, `/reports/restock`, `/reports/x` | manager |
 | `POST /orders` | manager, cashier, customer |
 | `GET /orders?n=10` | manager, cashier, kitchen |
+| `GET /orders/mine` | customer (their own orders only) |
 | `GET /orders/{id}` | any role (a customer only their own) |
 | Order `PUT`, `DELETE` | manager |
 | `GET`, `PUT`, `DELETE /users/{id}` | any role on yourself, a manager on anyone |
+| `GET /translate/languages`, `POST /translate` | everyone, no token |
 
 ## Accessibility Summary (WCAG 2.2 Level AA)
 
