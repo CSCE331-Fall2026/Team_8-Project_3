@@ -425,6 +425,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                 key: line.id,
                 size: line.name,
                 items: line.items.map((name) => ({ name, type: typeOf(name) })),
+                pourDrinks: false,
             }));
         }
         if (mode === null) return [];
@@ -433,6 +434,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                 key: editingId ?? draftId,
                 size: mode,
                 items: selected.map((name) => ({ name, type: typeOf(name) })),
+                pourDrinks: step === "items" && mode === "Drink",
             },
         ];
     }, [step, cart, mode, selected, editingId, draftId, menu]);

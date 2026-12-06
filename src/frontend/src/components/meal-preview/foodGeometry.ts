@@ -310,7 +310,7 @@ function pieRoll() {
     });
 }
 
-function cup() {
+function cupBody() {
     const body = prep(
         new THREE.LatheGeometry(
             [
@@ -383,7 +383,7 @@ export function createFoodGeometries() {
         applePie: pieRoll(),
         rangoon: rangoon(),
         potsticker: potsticker(),
-        cup: cup(),
+        cupOpen: cupBody(),
     };
     for (let i = 0; i < 6; i++) geos[`noodle${i}`] = noodle(100 + i);
     return geos;
