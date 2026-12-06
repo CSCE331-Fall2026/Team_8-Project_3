@@ -384,12 +384,15 @@
       "loading": "Cargando reporte de ventas...",
       "axisLabel": "Número de artículos vendidos",
       "empty": "No se encontraron ventas pagadas en este rango de fechas.",
-      "chartLabel": "Gráfica de barras de artículos vendidos en las categorías {{categories}}",
+      "chartLabel": "Gráfica de barras de artículos vendidos por categoría ({{summary}})",
       "chartTitle": "Artículos vendidos por categoría",
-      "chartDesc": "El eje vertical muestra el número de artículos vendidos. El eje horizontal muestra {{categories}}.",
+      "chartDesc": "Gráfica de barras de artículos vendidos por categoría del {{start}} al {{end}}: {{summary}}.",
       "barTooltip_one": "{{category}}: {{count}} artículo vendido",
       "barTooltip_other": "{{category}}: {{count}} artículos vendidos",
-      "loadFailed": "No se pudo cargar el reporte de ventas"
+      "loadFailed": "No se pudo cargar el reporte de ventas",
+      "tableCaption": "Datos del reporte de ventas del {{start}} al {{end}}",
+      "category": "Categoría",
+      "itemsSold": "Artículos vendidos"
     },
     "usage": {
       "title": "Gráfica de uso de productos",
@@ -415,12 +418,20 @@
       "running": "Generando...",
       "loading": "Cargando reporte X...",
       "empty": "No se encontraron pedidos pagados en la fecha de operación actual.",
-      "chartLabel": "Gráfica de líneas de ventas totales por hora en la fecha de operación actual",
       "chartTitle": "Ventas por hora",
-      "chartDesc": "Ventas totales de cada hora, desde la medianoche hasta las 11 PM. Las horas sin ventas aparecen en cero.",
       "pointTooltip_one": "{{hour}}: {{total}}, {{count}} pedido",
       "pointTooltip_other": "{{hour}}: {{total}}, {{count}} pedidos",
-      "loadFailed": "No se pudo cargar el reporte X"
+      "loadFailed": "No se pudo cargar el reporte X",
+      "totalToday_one": "Total de hoy: <strong>{{total}}</strong> en <strong>{{count}}</strong> pedido pagado.",
+      "totalToday_other": "Total de hoy: <strong>{{total}}</strong> en <strong>{{count}}</strong> pedidos pagados.",
+      "chartLabel_one": "Gráfica de líneas de ventas por hora del {{date}}: {{total}} en total en {{count}} pedido",
+      "chartLabel_other": "Gráfica de líneas de ventas por hora del {{date}}: {{total}} en total en {{count}} pedidos",
+      "chartDesc_one": "Ventas totales de cada hora, desde la medianoche hasta las 11 PM del {{date}}. Las ventas totales son {{total}} en {{count}} pedido pagado.",
+      "chartDesc_other": "Ventas totales de cada hora, desde la medianoche hasta las 11 PM del {{date}}. Las ventas totales son {{total}} en {{count}} pedidos pagados.",
+      "tableCaption": "Desglose de ventas por hora del {{date}}",
+      "hour": "Hora",
+      "orders": "Pedidos",
+      "salesTotal": "Ventas totales"
     }
   },
   "profile": {

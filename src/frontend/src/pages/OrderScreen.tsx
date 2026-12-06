@@ -1050,7 +1050,7 @@ function OrderScreen({ role }: { role: DevRole }) {
                             className="flex items-center gap-1.5 text-sm font-medium text-destructive"
                         >
                             <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-                            <span>Error: {lookupError}</span>
+                            <span>{t("errors.prefix", { message: lookupError })}</span>
                         </p>
                     )}
                     {account && (
@@ -1289,15 +1289,32 @@ function OrderScreen({ role }: { role: DevRole }) {
                 {role === "customer" && (
                     <div className="mx-auto w-full max-w-lg px-6 pb-2">
                         {accountLoading ? (
-                            <p role="status" className="text-sm text-muted-foreground">
+                            <p
+                                role="status"
+                                aria-live="polite"
+                                className="text-sm text-muted-foreground"
+                            >
                                 {t("order.loadingRewards")}
                             </p>
                         ) : accountError ? (
-                            <p role="alert" className="text-sm font-medium text-destructive">
-                                {t("order.rewardsUnavailable", { error: accountError })}
+                            <p
+                                role="alert"
+                                aria-live="assertive"
+                                className="flex items-center gap-1.5 text-sm font-medium text-destructive"
+                            >
+                                <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                                <span>
+                                    {t("errors.prefix", {
+                                        message: t("order.rewardsUnavailable", { error: accountError }),
+                                    })}
+                                </span>
                             </p>
                         ) : account ? (
-                            <p role="status" className="text-sm font-medium text-muted-foreground">
+                            <p
+                                role="status"
+                                aria-live="polite"
+                                className="text-sm font-medium text-muted-foreground"
+                            >
                                 {t("order.pointsAvailable", { points: points(pointsBalance) })}
                             </p>
                         ) : null}

@@ -312,12 +312,15 @@
       "loading": "Loading sales report...",
       "axisLabel": "Number of items sold",
       "empty": "No matching paid sales were found for this date range.",
-      "chartLabel": "Bar chart of items sold in {{categories}} categories",
+      "chartLabel": "Bar chart of items sold by category ({{summary}})",
       "chartTitle": "Items sold by category",
-      "chartDesc": "The vertical axis shows the number of items sold. The horizontal axis shows {{categories}}.",
+      "chartDesc": "Bar chart of items sold by category from {{start}} to {{end}}: {{summary}}.",
       "barTooltip_one": "{{category}}: {{count}} item sold",
       "barTooltip_other": "{{category}}: {{count}} items sold",
-      "loadFailed": "Failed to load sales report"
+      "loadFailed": "Failed to load sales report",
+      "tableCaption": "Sales report data from {{start}} to {{end}}",
+      "category": "Category",
+      "itemsSold": "Items sold"
     },
     "usage": {
       "title": "Product Usage Chart",
@@ -343,12 +346,20 @@
       "running": "Running...",
       "loading": "Loading X-report...",
       "empty": "No paid orders were found for the current operating date.",
-      "chartLabel": "Line chart of sales totals by hour for the current operating date",
       "chartTitle": "Hourly sales",
-      "chartDesc": "Sales totals for every hour from midnight through 11 PM. Missing hours are shown as zero.",
       "pointTooltip_one": "{{hour}}: {{total}}, {{count}} order",
       "pointTooltip_other": "{{hour}}: {{total}}, {{count}} orders",
-      "loadFailed": "Failed to load X-report"
+      "loadFailed": "Failed to load X-report",
+      "totalToday_one": "Total today: <strong>{{total}}</strong> across <strong>{{count}}</strong> paid order.",
+      "totalToday_other": "Total today: <strong>{{total}}</strong> across <strong>{{count}}</strong> paid orders.",
+      "chartLabel_one": "Line chart of hourly sales for {{date}}: {{total}} total across {{count}} order",
+      "chartLabel_other": "Line chart of hourly sales for {{date}}: {{total}} total across {{count}} orders",
+      "chartDesc_one": "Sales totals for every hour from midnight through 11 PM on {{date}}. Total sales are {{total}} across {{count}} paid order.",
+      "chartDesc_other": "Sales totals for every hour from midnight through 11 PM on {{date}}. Total sales are {{total}} across {{count}} paid orders.",
+      "tableCaption": "Hourly sales breakdown for {{date}}",
+      "hour": "Hour",
+      "orders": "Orders",
+      "salesTotal": "Sales total"
     }
   },
   "profile": {
