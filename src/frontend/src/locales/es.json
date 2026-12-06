@@ -324,8 +324,8 @@
     "pricedItems": "Artículos con precio",
     "managementTitle": "Gestión de menú y pedidos",
     "managementDescription": "Administra los precios del menú y revisa los pedidos recientes",
-    "pricesTitle": "Precios del menú",
-    "pricesDescription": "Actualiza los cargos premium del menú",
+    "pricesTitle": "Menú e inventario",
+    "pricesDescription": "Actualiza los precios premium, muestra u oculta artículos del menú y reabastece ingredientes",
     "priceInputLabel": "Cargo premium de {{name}} en dólares",
     "savePriceFor": "Guardar el cargo premium de {{name}}",
     "save": "Guardar",
@@ -337,7 +337,16 @@
     "orderNumber": "Pedido #{{id}}",
     "noOrders": "No hay pedidos para mostrar.",
     "withRewards": "{{method}} + Recompensas",
-    "rewards": "Recompensas"
+    "rewards": "Recompensas",
+    "menuItemsHeading": "Artículos del menú",
+    "menuItemsDescription": "Los artículos inactivos se ocultan en las pantallas del cliente y de la caja.",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "availabilityFor": "{{name}} está disponible para ordenar",
+    "hiddenBadge": "Oculto para pedidos",
+    "activated": "{{name}} está activo y se muestra para ordenar.",
+    "deactivated": "{{name}} está inactivo y oculto para ordenar.",
+    "activeUpdateFailed": "No se pudo actualizar la disponibilidad de {{name}}"
   },
   "orderStatus": {
     "paid": "Pagado",
@@ -561,7 +570,7 @@
     "saveFailed": "No se pudo agregar el artículo del menú"
   },
   "restockInventory": {
-    "title": "Reabastecer inventario",
+    "title": "Reabastecer ingredientes",
     "description": "Agrega existencias a un ingrediente. Su fecha de caducidad se restablece a hoy más su vida útil.",
     "amountFor": "Cantidad de {{name}} a agregar, en {{unit}}",
     "restock": "Reabastecer",

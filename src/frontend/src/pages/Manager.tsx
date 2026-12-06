@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { AddMenuItemForm } from "../components/AddMenuItemForm";
 import { ManagerReports } from "../components/ManagerReports";
 import { RestockInventory } from "../components/RestockInventory";
@@ -75,6 +75,7 @@ function Manager() {
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const fetchMenuItems = useCallback(async () => {
     try {
@@ -163,6 +164,37 @@ function Manager() {
     }
   };
 
+  // Inactive items stay in GET /menu for the manager; the order screens filter them out
+  const handleToggleActive = async (menuItem: MenuItem) => {
+    const name = itemName(menuItem.menuItemName);
+    const nextActive = !menuItem.isActive;
+    setError(null);
+    setStatusMessage(null);
+    setTogglingId(menuItem.menuItemId);
+    try {
+      const res = await apiFetch(
+        `/menu/${menuItem.menuItemId}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ isActive: nextActive }),
+        },
+        { role: "manager" },
+      );
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      setMenuItems((prev) =>
+        prev.map((row) =>
+          row.menuItemId === menuItem.menuItemId ? { ...row, isActive: nextActive } : row,
+        ),
+      );
+      setStatusMessage(t(nextActive ? "manager.activated" : "manager.deactivated", { name }));
+    } catch (e) {
+      console.error("Request failed:", e);
+      setError(t("manager.activeUpdateFailed", { name }));
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   const totalSales = orders.reduce((total, order) => total + order.orderTotal, 0);
 
   return (
@@ -244,26 +276,42 @@ function Manager() {
               void fetchMenuItems();
             }}
           />
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
             <CollapsibleCard
               title={t("manager.pricesTitle")}
               description={t("manager.pricesDescription")}
               headingLevel="h3"
               defaultOpen
             >
+            <div className="grid gap-6">
+            <section aria-labelledby="menu-items-heading" className="grid gap-3">
+              <div>
+                <h4 id="menu-items-heading" className="text-base font-semibold text-foreground">
+                  {t("manager.menuItemsHeading")}
+                </h4>
+                <p className="text-sm text-muted-foreground">{t("manager.menuItemsDescription")}</p>
+              </div>
             {menuItems.length > 0 ? (
               <ul className="grid gap-2">
                 {menuItems.map((menuItem) => (
                   <li
                     key={menuItem.menuItemId}
-                    className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3"
+                    className={`flex flex-wrap items-center gap-3 rounded-lg border p-3 ${
+                      menuItem.isActive ? "border-border" : "border-dashed border-border bg-muted/40"
+                    }`}
                   >
-                    <label
-                      htmlFor={`price-${menuItem.menuItemId}`}
-                      className="min-w-0 flex-1 truncate text-base font-medium text-foreground"
-                    >
-                      {itemName(menuItem.menuItemName)}
-                    </label>
+                    <div className="min-w-0 flex-1">
+                      <label
+                        htmlFor={`price-${menuItem.menuItemId}`}
+                        className={`block truncate text-base font-medium ${
+                          menuItem.isActive ? "text-foreground" : "text-muted-foreground"
+                        }`}
+                      >
+                        {itemName(menuItem.menuItemName)}
+                      </label>
+                      {!menuItem.isActive && (
+                        <span className="text-sm text-muted-foreground">{t("manager.hiddenBadge")}</span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <span className="text-sm font-medium text-muted-foreground" aria-hidden="true">
                         $
@@ -288,6 +336,17 @@ function Manager() {
                     >
                       {t("manager.save")}
                     </Button>
+                    <Button
+                      size="sm"
+                      variant={menuItem.isActive ? "outline" : "secondary"}
+                      aria-pressed={menuItem.isActive}
+                      aria-label={t("manager.availabilityFor", { name: itemName(menuItem.menuItemName) })}
+                      disabled={togglingId === menuItem.menuItemId}
+                      onClick={() => handleToggleActive(menuItem)}
+                    >
+                      {menuItem.isActive ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+                      {menuItem.isActive ? t("manager.active") : t("manager.inactive")}
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -296,6 +355,9 @@ function Manager() {
                 {t("manager.noMenuItems")}
               </p>
             )}
+            </section>
+            <RestockInventory />
+            </div>
             </CollapsibleCard>
 
             <CollapsibleCard
@@ -364,13 +426,8 @@ function Manager() {
               )}
             </div>
             </CollapsibleCard>
-          </div>
         </div>
       </CollapsibleCard>
-
-      <div className="mt-6">
-        <RestockInventory />
-      </div>
     </main>
   );
 }

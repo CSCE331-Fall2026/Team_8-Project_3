@@ -252,8 +252,8 @@
     "pricedItems": "Priced items",
     "managementTitle": "Menu and Order Management",
     "managementDescription": "Manage menu item prices and review recent orders",
-    "pricesTitle": "Menu Item Prices",
-    "pricesDescription": "Update menu item premium charges",
+    "pricesTitle": "Menu & Inventory",
+    "pricesDescription": "Update premium prices, show or hide menu items, and restock ingredients",
     "priceInputLabel": "{{name}} premium charge in dollars",
     "savePriceFor": "Save premium charge for {{name}}",
     "save": "Save",
@@ -265,7 +265,16 @@
     "orderNumber": "Order #{{id}}",
     "noOrders": "No orders to show.",
     "withRewards": "{{method}} + Rewards",
-    "rewards": "Rewards"
+    "rewards": "Rewards",
+    "menuItemsHeading": "Menu Items",
+    "menuItemsDescription": "Inactive items are hidden from the customer and cashier screens.",
+    "active": "Active",
+    "inactive": "Inactive",
+    "availabilityFor": "{{name}} is available to order",
+    "hiddenBadge": "Hidden from ordering",
+    "activated": "{{name}} is active and shown for ordering.",
+    "deactivated": "{{name}} is inactive and hidden from ordering.",
+    "activeUpdateFailed": "Failed to update availability for {{name}}"
   },
   "orderStatus": {
     "paid": "Paid",
@@ -489,7 +498,7 @@
     "saveFailed": "Failed to add the menu item"
   },
   "restockInventory": {
-    "title": "Restock Inventory",
+    "title": "Restock Ingredients",
     "description": "Add stock to an ingredient. Its expiry date resets to today plus its shelf life.",
     "amountFor": "Amount of {{name}} to add, in {{unit}}",
     "restock": "Restock",

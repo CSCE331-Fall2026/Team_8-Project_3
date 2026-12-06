@@ -139,10 +139,12 @@ function CashierOrderScreen({ role }: { role: DevRole }) {
     const [announcement, setAnnouncement] = useState("");
     const menuHeadingRef = useRef<HTMLHeadingElement>(null);
 
-    const entrees = menu.filter((m) => m.menuItemType === "ENTREE");
-    const sides = menu.filter((m) => m.menuItemType === "SIDE");
-    const appetizers = menu.filter((m) => m.menuItemType === "APPETIZER");
-    const drink = menu.filter((m) => m.menuItemType === "DRINK");
+    // Inactive items are hidden from ordering
+    const activeMenu = menu.filter((m) => m.isActive !== false);
+    const entrees = activeMenu.filter((m) => m.menuItemType === "ENTREE");
+    const sides = activeMenu.filter((m) => m.menuItemType === "SIDE");
+    const appetizers = activeMenu.filter((m) => m.menuItemType === "APPETIZER");
+    const drink = activeMenu.filter((m) => m.menuItemType === "DRINK");
     const [mode, setMode] = useState<string | null>(null);
 
     const findItem = (name: string) => menu.find((m) => m.menuItemName === name);

@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { apiFetch } from "../lib/api";
 import i18n from "../lib/i18n";
 import { useMenuText } from "../lib/useMenuText";
-import { CollapsibleCard } from "./CollapsibleCard";
 import { Button } from "./ui/button";
 
 interface Ingredient {
@@ -93,114 +92,114 @@ export function RestockInventory() {
   };
 
   return (
-    <CollapsibleCard
-      title={t("restockInventory.title")}
-      description={t("restockInventory.description")}
-      headingLevel="h2"
-    >
-      <div className="grid gap-3">
-        {error && (
-          <p
-            role="alert"
-            aria-live="assertive"
-            className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
-          >
-            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-            <span>{t("errors.prefix", { message: error })}</span>
-          </p>
-        )}
-        {statusMessage && (
-          <p
-            role="status"
-            aria-live="polite"
-            className="flex items-center gap-2 rounded-lg border border-green-700/40 bg-green-50 p-3 text-sm font-medium text-green-900"
-          >
-            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-            <span>{statusMessage}</span>
-          </p>
-        )}
-
-        {ingredients.length === 0 ? (
-          <p className="py-8 text-center text-base text-muted-foreground">
-            {t("restockInventory.noItems")}
-          </p>
-        ) : (
-          <ul className="grid gap-2">
-            {ingredients.map((ingredient) => {
-              const label = ingredientName(ingredient.ingredientName);
-              const unit = unitName(ingredient.measurementUnits);
-              const isLowStock = ingredient.quantityInStock <= ingredient.minQtyOnHand;
-              const isSaving = savingId === ingredient.ingredientId;
-              return (
-                <li
-                  key={ingredient.ingredientId}
-                  className={`grid gap-3 rounded-lg border p-3 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto] md:items-center ${
-                    isLowStock ? "border-destructive/60 bg-destructive/5" : "border-border"
-                  }`}
-                >
-                  <div>
-                    <h3 className="text-base font-semibold text-foreground">{label}</h3>
-                    <p className="text-sm text-muted-foreground">
-                      {storageName(ingredient.storageType)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t("kitchen.inStock")}</p>
-                    <p
-                      className={`flex flex-wrap items-center gap-1.5 text-base font-semibold ${
-                        isLowStock ? "text-destructive" : "text-foreground"
-                      }`}
-                    >
-                      <span>
-                        {ingredient.quantityInStock} {unit}
-                      </span>
-                      {isLowStock && (
-                        <span className="inline-flex items-center gap-1 text-sm">
-                          <AlertTriangle className="size-3.5" aria-hidden="true" />
-                          {t("kitchen.lowStock")}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t("kitchen.minimum")}</p>
-                    <p className="text-base text-foreground">
-                      {ingredient.minQtyOnHand} {unit}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t("kitchen.expires")}</p>
-                    <p className="text-base text-foreground">{datePart(ingredient.expiryDate)}</p>
-                  </div>
-                  <form
-                    className="flex items-center gap-2"
-                    onSubmit={(event) => handleRestock(event, ingredient)}
-                  >
-                    <input
-                      className={fieldClass}
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={amounts[ingredient.ingredientId] ?? ""}
-                      aria-label={t("restockInventory.amountFor", { name: label, unit })}
-                      onChange={(event) =>
-                        setAmounts((prev) => ({
-                          ...prev,
-                          [ingredient.ingredientId]: event.target.value,
-                        }))
-                      }
-                    />
-                    <Button type="submit" size="sm" disabled={isSaving}>
-                      <PackagePlus aria-hidden="true" />
-                      {isSaving ? t("restockInventory.restocking") : t("restockInventory.restock")}
-                    </Button>
-                  </form>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+    <section aria-labelledby="restock-ingredients-heading" className="grid gap-3">
+      <div>
+        <h4 id="restock-ingredients-heading" className="text-base font-semibold text-foreground">
+          {t("restockInventory.title")}
+        </h4>
+        <p className="text-sm text-muted-foreground">{t("restockInventory.description")}</p>
       </div>
-    </CollapsibleCard>
+      {error && (
+        <p
+          role="alert"
+          aria-live="assertive"
+          className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
+        >
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          <span>{t("errors.prefix", { message: error })}</span>
+        </p>
+      )}
+      {statusMessage && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 rounded-lg border border-green-700/40 bg-green-50 p-3 text-sm font-medium text-green-900"
+        >
+          <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          <span>{statusMessage}</span>
+        </p>
+      )}
+
+      {ingredients.length === 0 ? (
+        <p className="py-8 text-center text-base text-muted-foreground">
+          {t("restockInventory.noItems")}
+        </p>
+      ) : (
+        <ul className="grid gap-2">
+          {ingredients.map((ingredient) => {
+            const label = ingredientName(ingredient.ingredientName);
+            const unit = unitName(ingredient.measurementUnits);
+            const isLowStock = ingredient.quantityInStock <= ingredient.minQtyOnHand;
+            const isSaving = savingId === ingredient.ingredientId;
+            return (
+              <li
+                key={ingredient.ingredientId}
+                className={`grid gap-3 rounded-lg border p-3 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto] md:items-center ${
+                  isLowStock ? "border-destructive/60 bg-destructive/5" : "border-border"
+                }`}
+              >
+                <div>
+                  <h5 className="text-base font-semibold text-foreground">{label}</h5>
+                  <p className="text-sm text-muted-foreground">
+                    {storageName(ingredient.storageType)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">{t("kitchen.inStock")}</p>
+                  <p
+                    className={`flex flex-wrap items-center gap-1.5 text-base font-semibold ${
+                      isLowStock ? "text-destructive" : "text-foreground"
+                    }`}
+                  >
+                    <span>
+                      {ingredient.quantityInStock} {unit}
+                    </span>
+                    {isLowStock && (
+                      <span className="inline-flex items-center gap-1 text-sm">
+                        <AlertTriangle className="size-3.5" aria-hidden="true" />
+                        {t("kitchen.lowStock")}
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">{t("kitchen.minimum")}</p>
+                  <p className="text-base text-foreground">
+                    {ingredient.minQtyOnHand} {unit}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">{t("kitchen.expires")}</p>
+                  <p className="text-base text-foreground">{datePart(ingredient.expiryDate)}</p>
+                </div>
+                <form
+                  className="flex items-center gap-2"
+                  onSubmit={(event) => handleRestock(event, ingredient)}
+                >
+                  <input
+                    className={fieldClass}
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={amounts[ingredient.ingredientId] ?? ""}
+                    aria-label={t("restockInventory.amountFor", { name: label, unit })}
+                    onChange={(event) =>
+                      setAmounts((prev) => ({
+                        ...prev,
+                        [ingredient.ingredientId]: event.target.value,
+                      }))
+                    }
+                  />
+                  <Button type="submit" size="sm" disabled={isSaving}>
+                    <PackagePlus aria-hidden="true" />
+                    {isSaving ? t("restockInventory.restocking") : t("restockInventory.restock")}
+                  </Button>
+                </form>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
