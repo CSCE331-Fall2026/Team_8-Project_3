@@ -181,15 +181,45 @@ GET /orders/{orderId}, using the `orderId` from the response above:
 
 GET /orders?n=5 returns the five most recent orders. Expected: 200 with a cashier, manager or kitchen token, and 403 with a customer token.
 
+5. Add a menu item
+
+POST /menu (token required, role: manager):
+```json
+{
+  "menuItemName": "Mango Chicken",
+  "menuItemType": "ENTREE",
+  "premiumCharge": 0,
+  "ingredients": [
+    { "ingredientId": 3, "quantity": 1 },
+    { "ingredientId": 12, "quantity": 0.5 }
+  ]
+}
+```
+
+The item and its recipe (`menu_item_details`) are saved together in one transaction, so an ingredient that does not exist fails the whole request and nothing is created. `menuItemType` is one of `ENTREE`, `SIDE`, `APPETIZER` or `DRINK`. `ingredients` must list at least one ingredient, each once, with a quantity per serving greater than 0. The premium reward cost is calculated by the server (10 points per dollar of premium charge). Expected: 201 with the new item. 400 for a missing name, a name already on the menu (case-insensitive, since the frontend matches items and translations by name), a negative premium charge, an empty or duplicated ingredient list, or an unknown ingredient id.
+
+New items have no image (`imageUrl: null`) and show their English name in every language until a Spanish name is added to `src/frontend/src/locales/es.json` under `menu`.
+
+6. Restock an ingredient
+
+POST /ingredients/{ingredientId}/restock (token required, role: manager):
+```json
+{ "quantity": 25 }
+```
+
+Adds `quantity` to the current stock and sets the expiry date to today plus the ingredient's `shelf_life_days` (14 if it is not set). The update happens in one statement, so an order placed at the same time is not overwritten. Expected: 200 with the updated ingredient, 400 if `quantity` is missing or not greater than 0, and 404 for an unknown ingredient.
+
 ## Current Route RBAC Scheme:
 | Area | Allowed |
 |------|---------|
 | `GET /menu` | everyone, no token |
-| Menu `POST`, `PUT`, `DELETE` | manager |
+| Menu `POST` (item with recipe), `PUT`, `DELETE` | manager |
 | `GET /combos`, `GET /combos/{id}` | everyone, no token |
 | `PATCH /combos/{id}` | manager |
 | Ingredients, read | manager, cashier, kitchen |
 | Ingredients, write | manager |
+| `POST /ingredients/{id}/restock` | manager |
+| `GET /reports/sales`, `/reports/product-usage`, `/reports/restock`, `/reports/x` | manager |
 | `POST /orders` | manager, cashier, customer |
 | `GET /orders?n=10` | manager, cashier, kitchen |
 | `GET /orders/{id}` | any role (a customer only their own) |
