@@ -28,3 +28,22 @@
 - Created GUI views for all views
 - Implemented functionality for all views
 - Connected front-end views to database
+
+
+
+## Sprint 3
+
+### Back-end
+- `menu_items.premium_reward_cost`: Reward point cost derived from `premium_charge` (10 points per dollar, rounded half-up)
+- `menu_items.image_path`: Image filename path for menu items (nullable)
+- `combos.rewards_cost`: Reward point cost derived from `combo_price` (10 points per dollar, rounded half-up)
+- `combos.image_path`: Image filename path for combo options
+- `orders.rewards_earned`: Reward points earned from `order_total` (1 point per dollar, rounded up)
+- `orders.rewards_spent`: Total reward points spent across line items in an order
+- `order_details.paid_with_rewards`: Boolean flag indicating whether a line item was redeemed with rewards instead of cash (`order_total`)[cite: 1, 2]
+- Implemented endpoints for reports in manager view
+
+### Front-end
+- Redesigned Customer view
+- Implemented graphs/reports for manager view
+- Implemented mobile view
