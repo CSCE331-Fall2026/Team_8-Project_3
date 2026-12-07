@@ -15,21 +15,21 @@ A soft record of the meetings done for this sprint.
 
 - Blockers Found: The reports cannot be done without back-end endpoints, which are being worked on currently.
 
-## 11/3/2026 - Sprint 3 Meeting #2
+## 12/1/2026 - Sprint 3 Meeting #2
 - Who Was Present: Tyler, Will, Arnav, Brandon, Vish
 
 - Decisions Made:  We will redesign the customer UI to better suit what customers might expect. We also reassigned some tasks from the front-end team to the back-end team.
 
 - Blockers Found: Translation and Accessibility Audit cannot be done without the completed front-end.
 
-## 11/6/2026 - Sprint 3 Meeting #3
+## 12/4/2026 - Sprint 3 Meeting #3
 - Who Was Present: Tyler, Will, Arnav, Vish
 
 - Decisions Made: None, it was just a general check up.
 
 - Blockers Found: No new ones
 
-## 11/9/2026 - Reflection Meeting
+## 12/6/2026 - Reflection Meeting
 - Who Was Present: Tyler, Will, Arnav, Brandon, Vish
 
 - Issues faced this sprint:
