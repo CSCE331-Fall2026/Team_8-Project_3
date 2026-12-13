@@ -29,6 +29,38 @@ Team 8's website project for Panda Express targeted towards the public. Using ou
 - **Authentication:** Firebase
 - **Translation:** Google Cloud Translation API, called through the backend
 
+## Screenshots
+
+### Customer ordering flow
+
+The full customer journey — pick a size, pick a side, pick an entree, review, and check out — with the 3D meal preview building the meal as you go.
+
+![Customer ordering flow: choosing a bowl, adding chow mein and Beijing Beef, reviewing the order, and placing it](docs/screenshots/customer-order-flow.gif)
+
+### 3D meal preview
+
+Every ingredient is procedurally generated in three.js and dropped into the container with simulated gravity, so the preview shows exactly what the customer built. Drag to rotate.
+
+![Chow mein noodles pouring into a bowl, then Beijing Beef dropping on top of them](docs/screenshots/meal-preview-3d.gif)
+
+| Chow mein pouring in | Beijing Beef landing on top |
+|---|---|
+| ![Noodles falling into an empty bowl](docs/screenshots/meal-preview-pour.png) | ![Beef pieces dropping onto a bowl of noodles](docs/screenshots/meal-preview-entree.png) |
+
+### Screens
+
+| Screen | Preview |
+|--------|---------|
+| Sign in | ![Sign-in screen](docs/screenshots/01-login.png) |
+| Choose a size | ![Size selection listing Bowl, Plate, Bigger Plate, Single Item and Drink/App with prices](docs/screenshots/04-customer-choose-size.png) |
+| Choose a side | ![Side selection with the empty bowl in the preview](docs/screenshots/05-customer-choose-side.png) |
+| Choose an entree | ![Entree selection with chow mein already in the bowl](docs/screenshots/06-customer-choose-entree.png) |
+| Review & checkout | ![Order review showing the finished meal, rewards balance and total](docs/screenshots/07-customer-review.png) |
+| Order placed | ![Order Placed confirmation toast and a reset order screen](docs/screenshots/order-placed.png) |
+| Profile & rewards | ![Profile page showing the rewards points balance and its dollar value](docs/screenshots/08-profile.png) |
+
+Additional stills: [create account](docs/screenshots/02-register.png).
+
 ## Style Guide
 
 | Language | Guidelines |
